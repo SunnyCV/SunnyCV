@@ -38,7 +38,7 @@ body::before {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.28 0 0 0 0 0.22 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-.eyebrow { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--sage); font-weight: 700; margin: 0 0 14px; }
+.eyebrow { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--blue); font-weight: 700; margin: 0 0 14px; }
 h1, h2, h3 { font-family: var(--serif); font-weight: 400; color: var(--forest); font-variation-settings: 'opsz' 120, 'SOFT' 50; margin: 0; }
 section { padding: 88px 0; }
 section + section { border-top: 1px solid rgba(47,58,47,.08); }
@@ -66,7 +66,7 @@ section + section { border-top: 1px solid rgba(47,58,47,.08); }
 .hero h1 { margin-top: 34px; font-size: clamp(34px, 5.6vw, 64px); line-height: 1.06; font-weight: 350; }
 .hero h1 em { font-style: italic; color: var(--terra); }
 .hero p { max-width: 560px; margin: 20px auto 0; color: var(--ink-2); font-size: 18px; }
-.hero .board { margin-top: 30px; font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--sage); font-weight: 700; }
+.hero .board { margin-top: 30px; font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--blue); font-weight: 700; }
 
 /* ---------- personality ---------- */
 .traits { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
@@ -96,7 +96,7 @@ section + section { border-top: 1px solid rgba(47,58,47,.08); }
 .scale > * { margin: 0 0 14px; }
 .scale .h1 { font-family: var(--serif); font-size: 40px; line-height: 1.1; color: var(--forest); font-weight: 400; }
 .scale .h2 { font-family: var(--serif); font-size: 28px; line-height: 1.2; color: var(--forest); font-weight: 400; }
-.scale .h3 { font-family: var(--sans); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--sage); font-weight: 700; }
+.scale .h3 { font-family: var(--sans); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--blue); font-weight: 700; }
 .scale p { color: var(--ink-2); }
 
 /* ---------- interface ---------- */
@@ -174,11 +174,11 @@ section + section { border-top: 1px solid rgba(47,58,47,.08); }
 .yes h3 { color: var(--sage); } .no h3 { color: var(--terra); }
 
 /* ---------- footer sample ---------- */
-footer { background: var(--forest); color: #d9ddd2; padding: 60px 0 40px; }
-footer .crisis { display: flex; gap: 14px; align-items: center; padding: 18px 22px; border-radius: 18px; background: rgba(255,255,255,.06); font-size: 15px; }
+footer { background: var(--forest); color: #d9ddd2; padding: 60px 0 40px; text-align: center; }
+footer .crisis { display: flex; gap: 14px; align-items: center; justify-content: center; text-align: left; max-width: 760px; margin: 0 auto; padding: 18px 22px; border-radius: 18px; background: rgba(255,255,255,.06); font-size: 15px; }
 footer .crisis b { color: var(--cream); }
 footer .crisis svg { width: 22px; height: 22px; flex: none; stroke: var(--clay); fill: none; stroke-width: 2; }
-footer .fine { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 26px; font-size: 13px; }
+footer .fine { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin-top: 26px; font-size: 13px; }
 footer .fine a { color: var(--sage-2); text-decoration: none; }
 footer .note { margin-top: 26px; font-size: 12px; color: #9aa293; }
 
@@ -244,13 +244,13 @@ footer .note { margin-top: 26px; font-size: 12px; color: #9aa293; }
         <div class="sw"><i style="background:var(--cream);box-shadow:inset 0 -1px 0 rgba(0,0,0,.06)"></i><div><b>Cream</b><code>#F7F3EC</code><br>Page background</div></div>
         <div class="sw"><i style="background:var(--terra)"></i><div><b>Terracotta</b><code>#B8674A</code><br>Book-now buttons</div></div>
         <div class="sw"><i style="background:var(--clay)"></i><div><b>Clay</b><code>#D9A98F</code><br>Highlights, hovers</div></div>
-        <div class="sw"><i style="background:var(--blue)"></i><div><b>Practice Blue</b><code>#1D4F9C</code><br>From the logo: links, credentials</div></div>
-        <div class="sw"><i style="background:var(--mist)"></i><div><b>Mist</b><code>#D3DEE9</code><br>The softest touch of blue</div></div>
+        <div class="sw"><i style="background:var(--blue)"></i><div><b>Practice Blue</b><code>#1D4F9C</code><br>From the logo: labels, links, icons, credentials</div></div>
+        <div class="sw"><i style="background:var(--mist)"></i><div><b>Mist</b><code>#D3DEE9</code><br>Soft section backgrounds</div></div>
     </div>
     <div class="ratio rv" aria-hidden="true">
-        <span style="flex:44;background:var(--cream);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)"></span><span style="flex:18;background:var(--sand)"></span><span style="flex:14;background:var(--sage)"></span><span style="flex:12;background:var(--forest)"></span><span style="flex:6;background:var(--terra)"></span><span style="flex:3;background:var(--clay)"></span><span style="flex:3;background:var(--blue)"></span>
+        <span style="flex:40;background:var(--cream);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)"></span><span style="flex:18;background:var(--sand)"></span><span style="flex:14;background:var(--sage)"></span><span style="flex:12;background:var(--forest)"></span><span style="flex:6;background:var(--terra)"></span><span style="flex:3;background:var(--clay)"></span><span style="flex:4;background:var(--mist)"></span><span style="flex:5;background:var(--blue)"></span>
     </div>
-    <p class="ratio-note">Roughly how much of each colour the site uses. The blue is a dash, exactly as asked.</p>
+    <p class="ratio-note">Roughly how much of each colour the site uses. Blue is a little more than a dash: section labels, icons, credentials, links, and a soft mist-blue section now and then.</p>
 </section>
 
 <section class="wrap">
