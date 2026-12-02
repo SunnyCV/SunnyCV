@@ -370,3 +370,35 @@ main:has(> .cta-band:last-child) + .site-foot .wrap { border-top: 1px solid rgba
     .rv { opacity: 1; transform: none; }
     .veil { display: none; }
 }
+
+/* services: compact therapy blurbs with telehealth centred beneath */
+.therapy-sec { padding: 72px 0; }
+.therapy-sec .sec-head { margin-bottom: 34px; }
+.therapy-cards { gap: 18px; }
+.therapy-cards .svc { padding: 28px 26px; }
+.therapy-cards .svc:hover { transform: none; box-shadow: none; }
+.therapy-cards .svc .ico { width: 30px; height: 30px; margin-bottom: 16px; }
+.therapy-cards .svc .eyebrow { margin-bottom: 6px; font-size: 11px; color: var(--blue); flex: none; }
+.therapy-cards .svc h3 { font-size: 22px; }
+.therapy-cards .svc p:not(.eyebrow) { margin: 8px 0 14px; font-size: 15px; line-height: 1.6; }
+.therapy-cards .who { font-size: 13px; font-weight: 600; color: var(--forest); padding-top: 12px; border-top: 1px solid var(--line); }
+.tele-card { margin-top: 18px; background: var(--mist); border-radius: 26px; padding: 40px 28px; text-align: center; }
+.tele-card > .ico { width: 36px; height: 36px; stroke-width: 1.4; margin: 0 auto 14px; display: block; }
+.tele-card h2 { font-size: clamp(28px, 3.4vw, 36px); }
+.tele-card .lead { max-width: 600px; margin: 12px auto 22px; font-size: 17px; }
+.tele-card .chips { justify-content: center; }
+.tele-card .chip { background: #fff; }
+.tele-card .chip .ico { width: 16px; height: 16px; }
+@media (max-width: 860px) {
+    .therapy-cards { grid-template-columns: repeat(3, 1fr); }
+    .therapy-cards .svc { padding: 22px 18px; }
+}
+@media (max-width: 640px) {
+    .therapy-sec { padding: 56px 0; }
+    .therapy-cards { grid-template-columns: 1fr; gap: 12px; }
+    .therapy-cards .svc { display: grid; grid-template-columns: 30px 1fr; column-gap: 16px; padding: 20px; }
+    .therapy-cards .svc > * { grid-column: 2; }
+    .therapy-cards .svc .ico { grid-column: 1; grid-row: 1 / span 4; margin: 2px 0 0; }
+    .therapy-cards .svc p:not(.eyebrow) { margin: 6px 0 10px; }
+    .tele-card { padding: 30px 20px; }
+}
