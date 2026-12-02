@@ -1,6 +1,5 @@
 /* Pierra · live glass
-   FridgeGlass: a fogged fridge door; wipe it with a finger or the mouse and the can shows through, then the frost creeps back.
-   ColdCan:     the can out of the fridge; a cold haze melts away and condensation beads form, a few drops roll down. */
+   A fogged fridge door: wipe it with a finger or the mouse and the can shows through, then the frost creeps back. */
 (function () {
     'use strict';
 
@@ -72,51 +71,6 @@ void main(){
     vec2 q = uv - .5;
     col *= 1. - dot(q, q) * .55;
     col = mix(vec3(.14, .13, .12), col, uIn);
-    gl_FragColor = vec4(col, 1.);
-}`;
-
-    const COLD_FRAG = COMMON + `
-uniform sampler2D uImg;
-uniform float uForm;
-void main(){
-    vec2 uv = vUv, iuv = cover(uv);
-    vec2 asp = vec2(uRes.x / uRes.y, 1.);
-    vec2 p = uv * asp;
-    // three sizes of condensation bead, appearing one by one as the can sweats
-    vec3 a = bead(p, 80., .4, uForm);
-    vec3 b = bead(p + .23, 38., .22, uForm);
-    vec3 c = bead(p + .71, 17., .1, uForm);
-    // a few drops get heavy and roll down, leaving a wet trail
-    float t = uTime;
-    vec2 g = p * vec2(7., 1.6);
-    vec2 id = floor(g), f = fract(g);
-    float r = h21(id + 4.2);
-    vec3 s = vec3(0.);
-    float trail = 0.;
-    if (r < .3 && uForm > .55) {
-        float y = 1. - fract(t * (.035 + .05 * h21(id + 1.9)) + r * 9.);
-        float x = .5 + .16 * sin(y * 11. + r * 30.);
-        vec2 d = (f - vec2(x, y)) * vec2(7., 1.6) / .5;
-        float l = length(d);
-        float m = smoothstep(1., .75, l) * smoothstep(0., .12, y) * smoothstep(1., .85, y);
-        s = vec3(d * m, m);
-        float lane = smoothstep(.035, .0, abs(f.x - .5 - .16 * sin(f.y * 11. + r * 30.)));
-        trail = lane * step(y, f.y) * smoothstep(y + .22, y, f.y) * smoothstep(0., .12, y) * .5;
-    }
-    vec2 n = a.xy * .5 + b.xy + c.xy * 1.2 + s.xy * 1.3;
-    float cov = clamp(a.z + b.z + c.z + s.z, 0., 1.);
-    vec3 col = texture2D(uImg, iuv + n * .012).rgb;
-    // a cold haze that melts off as the beads form
-    float haze = 1. - smoothstep(0., .6, uForm);
-    vec3 hz = texture2D(uImg, iuv + (vec2(noise(p * 40.), noise(p * 40. + 5.)) - .5) * .02).rgb;
-    col = mix(col, mix(hz, vec3(.78, .8, .77), .45) + (fbm(p * 7.) - .5) * .08, haze * .85);
-    // light on the water
-    float spec = pow(max(0., dot(normalize(vec3(n, .8)), normalize(vec3(-.45, .65, .9)))), 7.) * cov;
-    col += spec * .6 + trail * .03;
-    col -= cov * smoothstep(0., 1., -n.y) * .035;
-    vec2 q = uv - .5;
-    col *= 1. - dot(q, q) * .6;
-    col = mix(vec3(.05, .045, .04), col, uIn);
     gl_FragColor = vec4(col, 1.);
 }`;
 
@@ -265,7 +219,7 @@ void main(){
                 ghost += 1 / 60;
                 requestAnimationFrame(step);
             };
-            setTimeout(step, 700);
+            setTimeout(step, 1900);
         }
 
         let fadeAcc = 0;
@@ -297,39 +251,5 @@ void main(){
         return { ok: true };
     }
 
-    /* ---------------- the cold can ---------------- */
-    function ColdCan(canvas, src, hooks) {
-        const gl = makeGL(canvas);
-        if (!gl) return null;
-        let P;
-        try { P = program(gl, COLD_FRAG); } catch (e) { console.warn(e); return null; }
-        let ready = false, running = false, raf = 0, last = 0, t = 0, form = 0, shown = 0;
-        loadImage(src).then(i => {
-            texture(gl, 0, i);
-            gl.uniform1i(P.u('uImg'), 0);
-            gl.uniform1f(P.u('uImgA'), i.naturalWidth / i.naturalHeight);
-            ready = true;
-            if (running) raf = requestAnimationFrame(loop);
-        }).catch(() => hooks.fail && hooks.fail());
-        function loop(now) {
-            if (!running || !ready) { raf = 0; return; }
-            const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
-            t += dt; shown = Math.min(1, shown + dt / 1.2);
-            form = Math.min(1, form + dt / 6);              // the beads take about six seconds to form
-            sizeCanvas(canvas, 1.5e6);
-            gl.viewport(0, 0, canvas.width, canvas.height);
-            gl.uniform2f(P.u('uRes'), canvas.width, canvas.height);
-            gl.uniform1f(P.u('uTime'), t);
-            gl.uniform1f(P.u('uForm'), form);
-            gl.uniform1f(P.u('uIn'), shown);
-            // on tall screens keep the standing can (right side of the photo) in view
-            gl.uniform2f(P.u('uFocus'), canvas.width < canvas.height ? .8 : .5, .5);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-            raf = requestAnimationFrame(loop);
-        }
-        whenVisible(canvas, () => { if (running) return; running = true; last = 0; if (ready && !raf) raf = requestAnimationFrame(loop); }, () => { running = false; });
-        return { ok: true };
-    }
-
-    window.PierraGlass = { FridgeGlass, ColdCan };
+    window.PierraGlass = { FridgeGlass };
 })();
