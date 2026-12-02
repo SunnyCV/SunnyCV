@@ -61,6 +61,45 @@
     });
     if (!fridge) doc.classList.add('no-gl');
 
+    /* ---- the waitlist button, painted under the condensation ---- */
+    const btn = document.querySelector('.btn-wait');
+    function paintBehind() {
+        if (!fridge) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2) * .75;
+        const c = document.createElement('canvas');
+        c.width = Math.max(2, Math.round(innerWidth * dpr)); c.height = Math.max(2, Math.round(innerHeight * dpr));
+        const x = c.getContext('2d'); x.scale(dpr, dpr);
+        const r = btn.getBoundingClientRect(), rad = r.height / 2;
+        // the pill: warm amber to orange, like a label stuck to the inside of the glass
+        const g = x.createLinearGradient(r.left, r.top, r.right, r.bottom);
+        g.addColorStop(0, '#ffd79a'); g.addColorStop(.45, '#f3a73b'); g.addColorStop(1, '#e2581f');
+        x.shadowColor = 'rgba(226,88,31,.6)'; x.shadowBlur = 26; x.shadowOffsetY = 8;
+        x.fillStyle = g;
+        x.beginPath();
+        x.moveTo(r.left + rad, r.top); x.lineTo(r.right - rad, r.top); x.arc(r.right - rad, r.top + rad, rad, -Math.PI / 2, Math.PI / 2);
+        x.lineTo(r.left + rad, r.bottom); x.arc(r.left + rad, r.top + rad, rad, Math.PI / 2, Math.PI * 1.5); x.closePath(); x.fill();
+        x.shadowColor = 'transparent';
+        // the words, letter-spaced by hand so every browser draws them the same
+        const cs = getComputedStyle(btn), fs = parseFloat(cs.fontSize), sp = fs * .24;
+        x.font = `500 ${fs}px ${cs.fontFamily}`; x.fillStyle = '#0e0c0a'; x.textBaseline = 'middle';
+        const word = btn.textContent.trim().toUpperCase();
+        const w = [...word].reduce((s, ch) => s + x.measureText(ch).width + sp, -sp);
+        let cx = r.left + (r.width - w) / 2;
+        for (const ch of word) { x.fillText(ch, cx, r.top + r.height / 2 + 1); cx += x.measureText(ch).width + sp; }
+        fridge.setBehind(c);
+    }
+    let paintT;
+    const repaint = () => { clearTimeout(paintT); paintT = setTimeout(paintBehind, 120); };
+    addEventListener('resize', repaint);
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paintBehind);
+    // tappable only while the glass over it is clear enough to read it
+    if (fridge) setInterval(() => {
+        // it wakes up once mostly clear, and only goes back to sleep once the fog has really covered it again
+        const k = fridge.clarity(btn.getBoundingClientRect()), on = btn.classList.contains('clear');
+        if (!on && k > .5) btn.classList.add('clear');
+        else if (on && k < .15) btn.classList.remove('clear');
+    }, 150);
+
     /* ---- the waitlist window (a demo until a mailing service is connected: nothing is sent) ---- */
     const wait = document.getElementById('wait'), openBtn = document.querySelector('.btn-wait');
     const form = wait.querySelector('.wait-form'), input = form.querySelector('input');
@@ -82,6 +121,7 @@
         formWrap.hidden = true; done.hidden = false;
         done.querySelector('h2').focus();
         openBtn.textContent = 'You’re on the list';
+        paintBehind();
     });
 
     const ig = document.querySelector('[data-instagram]');

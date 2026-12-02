@@ -34,7 +34,7 @@ vec3 bead(vec2 p, float scale, float density, float grow){
 `;
 
     const FRIDGE_FRAG = COMMON + `
-uniform sampler2D uImg, uSmall, uMask;
+uniform sampler2D uImg, uSmall, uMask, uBtn;   // uBtn: things painted behind the glass, in screen space
 void main(){
     vec2 uv = vUv, iuv = cover(uv);
     vec2 asp = vec2(uRes.x / uRes.y, 1.);
@@ -53,6 +53,16 @@ void main(){
     blur += texture2D(uSmall, iuv + vec2(-.014, .01)).rgb;
     blur += texture2D(uSmall, iuv + vec2(.005, -.016)).rgb;
     blur *= .25;
+    // behind the frost, the hidden button is only a soft warm smudge
+    vec2 bs = vec2(.03 * uRes.y / uRes.x, .03);     // a wide, soft blur, the same width on any screen
+    vec4 bb = vec4(0.);
+    for (int k = 0; k < 8; k++) {
+        float an = float(k) * 2.39996 + noise(p * 40.) * 6.;
+        float rr = sqrt((float(k) + .5) / 8.);
+        bb += texture2D(uBtn, uv + vec2(cos(an), sin(an)) * rr * bs);
+    }
+    bb *= .125;
+    blur = mix(blur, bb.rgb / max(bb.a, .001), bb.a * .5);
     vec3 fog = mix(blur * 1.12, vec3(.8, .82, .79), .34 + .2 * fr);
     fog += (fr - .5) * .09;
     vec3 m1 = bead(p, 90., .6, 1.), m2 = bead(p + .37, 38., .28, 1.);
@@ -61,6 +71,8 @@ void main(){
     // the clear glass, with a few drops left behind by the wipe
     vec3 bd = bead(p + .11, 20., .26, 1.);
     vec3 clr = texture2D(uImg, iuv + bd.xy * .014).rgb;
+    vec4 bt = texture2D(uBtn, uv + bd.xy * .006);
+    clr = mix(clr, bt.rgb / max(bt.a, .001), bt.a);
     float spec = bd.z * pow(max(0., dot(normalize(vec3(bd.xy, .8)), normalize(vec3(-.4, .7, .9)))), 6.);
     clr += spec * .55 - bd.z * .04;
     clr *= 1.04;
@@ -149,7 +161,7 @@ void main(){
         const mask = document.createElement('canvas');
         let MH = Math.round(MW * 1.25);
         mask.width = MW; mask.height = MH;
-        const mx = mask.getContext('2d');
+        const mx = mask.getContext('2d', { willReadFrequently: true });
         mx.fillStyle = '#000'; mx.fillRect(0, 0, MW, MH);
         // keep the wipe map the same shape as the screen (it's redrawn, stretched, when the screen turns)
         function fitMask() {
@@ -167,6 +179,29 @@ void main(){
         const brush = () => Math.min(MW, MH) * .1;
         let img = null, tMask = null, raf = 0, last = 0, t = 0, shown = 0, running = false, ready = false;
         let lastPt = null, wiped = 0;
+
+        // what's painted behind the glass (the waitlist button), drawn by the page in screen space
+        let behind = document.createElement('canvas'); behind.width = behind.height = 2;
+        const tBehind = texture(gl, 3, behind);
+        gl.uniform1i(P.u('uBtn'), 3);
+        function setBehind(c) {
+            behind = c;
+            gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tBehind);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+        // how wiped a screen rectangle is, 0 (fogged) to 1 (clear)
+        function clarity(rect) {
+            const r = canvas.getBoundingClientRect();
+            const x = Math.max(0, Math.floor((rect.left - r.left) / r.width * MW)), y = Math.max(0, Math.floor((rect.top - r.top) / r.height * MH));
+            const w = Math.max(1, Math.min(MW - x, Math.ceil(rect.width / r.width * MW))), h = Math.max(1, Math.min(MH - y, Math.ceil(rect.height / r.height * MH)));
+            const d = mx.getImageData(x, y, w, h).data;
+            let clearPx = 0;
+            for (let i = 0; i < d.length; i += 4) if (d[i] > 120) clearPx++;
+            return clearPx / (d.length / 4);
+        }
 
         loadImage(src).then(i => {
             img = i;
@@ -243,7 +278,7 @@ void main(){
             t += dt; shown = Math.min(1, shown + dt / 1.4);
             // the frost slowly grows back
             fadeAcc += dt;
-            if (fadeAcc > 1 / 30) { mx.fillStyle = 'rgba(0,0,0,.022)'; mx.fillRect(0, 0, MW, MH); fadeAcc = 0; }
+            if (fadeAcc > 1 / 30) { mx.fillStyle = 'rgba(0,0,0,.012)'; mx.fillRect(0, 0, MW, MH); fadeAcc = 0; }
             sizeCanvas(canvas, 1.6e6);
             fitMask();
             gl.viewport(0, 0, canvas.width, canvas.height);
@@ -263,7 +298,7 @@ void main(){
             ghostWipe();
             if (ready && !raf) raf = requestAnimationFrame(loop);
         }, () => { running = false; if (hooks.visible) hooks.visible(false); });
-        return { ok: true };
+        return { ok: true, setBehind, clarity };
     }
 
     window.PierraGlass = { FridgeGlass };

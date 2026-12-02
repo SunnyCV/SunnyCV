@@ -58,14 +58,15 @@ body {
 /* ---------- the one screen ---------- */
 .stage {
     position: relative; z-index: 2; height: 100vh; height: 100svh; pointer-events: none;
-    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: center;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; align-items: center;
     padding: calc(22px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));
 }
 .brand { text-align: center; }
-.logo { margin: 0; font-family: var(--script); font-weight: 400; font-size: clamp(64px, min(12vw, 13vh), 150px); line-height: .95; color: var(--cream); text-shadow: 0 2px 24px rgba(14,12,10,.55), 0 0 40px rgba(255,214,160,.25); }
+.logo { margin: 0; font-family: var(--script); font-weight: 400; font-size: clamp(72px, min(14vw, 14vh), 170px); line-height: .95; color: var(--cream); text-shadow: 0 2px 24px rgba(14,12,10,.55), 0 0 40px rgba(255,214,160,.25); }
+.logo { display: inline-block; transform: scale(.78, 1.06); transform-origin: 50% 60%; }
 .logo span { display: inline-block; padding: 0 .12em; opacity: 0; filter: blur(14px); transform: translateY(10px); animation: arrive 2.4s var(--ease) .3s forwards; }
 @keyframes arrive { to { opacity: 1; filter: blur(0); transform: none; } }
-.tag { text-shadow: 0 1px 10px rgba(14,12,10,.7); margin: 4px 0 0; font-size: clamp(9.5px, 1vw, 12px); letter-spacing: .14em; text-transform: uppercase; color: var(--cream-2); opacity: 0; animation: fadein 2s var(--ease) 1.3s forwards; }
+.tag { text-shadow: 0 1px 10px rgba(14,12,10,.7); margin: -6px 0 0; font-size: clamp(9.5px, 1vw, 12px); letter-spacing: .14em; text-transform: uppercase; color: var(--cream-2); opacity: 0; animation: fadein 2s var(--ease) 1.3s forwards; }
 @keyframes fadein { to { opacity: 1; } }
 
 /* the fridge glass: the whole screen */
@@ -83,18 +84,29 @@ body {
 .wipe-hint span { display: inline-block; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--night); background: rgba(239,229,211,.78); padding: 8px 15px; border-radius: 99px; }
 .wiped .wipe-hint { opacity: 0 !important; animation: none; }
 
-/* waitlist + Instagram */
-.actions { pointer-events: auto; display: flex; align-items: center; gap: 14px; opacity: 0; animation: fadein 1.6s var(--ease) 1.8s forwards; }
+/* the waitlist button: invisible on top (the glass paints it underneath), tappable once it's been wiped clear */
 .btn-wait {
-    border: 0; cursor: pointer; border-radius: 99px; padding: 15px 28px;
-    font: 500 11px var(--sans); font-stretch: 115%; letter-spacing: .24em; text-transform: uppercase; color: var(--night);
-    background: linear-gradient(120deg, #ffd79a, var(--amber) 45%, var(--orange));
-    box-shadow: 0 14px 34px -14px rgba(226,88,31,.8); transition: filter .4s, transform .4s var(--ease);
+    grid-row: 2; align-self: end; margin-bottom: 9vh; pointer-events: none;
+    border: 0; border-radius: 99px; padding: 16px 30px; cursor: pointer;
+    font: 500 11px var(--sans); font-stretch: 115%; letter-spacing: .24em; text-transform: uppercase; color: transparent; background: transparent;
+    -webkit-tap-highlight-color: transparent;
 }
-.btn-wait:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.ig { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--cream); border: 1px solid rgba(239,229,211,.45); background: rgba(14,12,10,.3); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background .4s, color .4s, border-color .4s; }
-.ig:hover { background: var(--cream); color: var(--night); border-color: var(--cream); }
-.ig svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.btn-wait.clear { pointer-events: auto; }
+/* keyboard users can still reach it: it shows itself when focused */
+.btn-wait:focus-visible { color: var(--night); background: linear-gradient(120deg, #ffd79a, var(--amber) 45%, var(--orange)); outline-offset: 5px; }
+.no-gl .btn-wait { pointer-events: auto; color: var(--night); background: linear-gradient(120deg, #ffd79a, var(--amber) 45%, var(--orange)); }
+
+.wipe-hint { grid-row: 3; }
+
+/* Instagram: no button, just the mark and the word, glowing softly */
+.ig {
+    grid-row: 4; pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; text-decoration: none;
+    font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--cream);
+    text-shadow: 0 1px 12px rgba(14,12,10,.8), 0 0 18px rgba(243,167,59,.35);
+    opacity: 0; animation: fadein 1.6s var(--ease) 1.8s forwards; transition: color .4s;
+}
+.ig:hover { color: var(--amber); }
+.ig svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; filter: drop-shadow(0 0 8px rgba(243,167,59,.5)) drop-shadow(0 1px 6px rgba(14,12,10,.8)); }
 .ig svg circle:last-child { fill: currentColor; stroke: none; }
 
 /* ---------- the waitlist window ---------- */
@@ -129,5 +141,5 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition: none !important; }
-    .logo span, .tag, .fridge, .actions, .wipe-hint { opacity: 1; filter: none; transform: none; }
+    .logo span, .tag, .fridge, .ig, .wipe-hint { opacity: 1; filter: none; }
 }
