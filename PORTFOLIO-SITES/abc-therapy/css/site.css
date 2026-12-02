@@ -474,3 +474,12 @@ main:has(> .cta-band:last-child) + .site-foot .wrap { border-top: 1px solid rgba
 @media (max-width: 600px) {
     .bios { grid-template-columns: 1fr; gap: 14px; }
 }
+
+/* about: the story opens the page */
+.story-hero { padding-bottom: 84px; }
+.story-hero .hero-in { max-width: 860px; }
+.story { max-width: 700px; margin: 26px auto 0; }
+.story .lead { margin: 0 auto 16px; max-width: none; }
+.story p { color: var(--ink-2); }
+.story p:last-child { margin-bottom: 0; }
+@media (max-width: 860px) { .story-hero { padding-bottom: 60px; } }
