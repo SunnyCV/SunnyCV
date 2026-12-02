@@ -48,7 +48,7 @@
             <a class="brand" href="index.html" aria-label="ABC Therapy home"><img src="${LOGO}" alt="Align Balance Cultivate: A Therapy Practice"></a>
             <nav class="nav" aria-label="Main">
                 ${PAGES.map(([h, n]) => `<a href="${h}"${cur(h)}>${n}</a>`).join('')}
-                <a class="btn btn-primary" href="${bookHref}"${bookAttr}>Request appointment</a>
+                <a class="btn btn-primary" data-book href="${bookHref}"${bookAttr}>Request appointment</a>
             </nav>
             <button class="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><i></i></button>
         </div>`;
@@ -56,7 +56,7 @@
         menu.className = 'menu'; menu.id = 'menu';
         menu.innerHTML = `
             ${PAGES.map(([h, n]) => `<a href="${h}"${cur(h)}>${n}</a>`).join('')}
-            <a class="btn btn-primary" href="${bookHref}"${bookAttr}>Request appointment</a>
+            <a class="btn btn-primary" data-book href="${bookHref}"${bookAttr}>Request appointment</a>
             <div class="m-meta">New York City · Telehealth available<br><a href="tel:${PRACTICE.tel}">${PRACTICE.phone}</a> · <a href="${PRACTICE.portal}" target="_blank" rel="noopener">Client Portal</a></div>`;
         head.after(menu);
         const burger = head.querySelector('.burger');
@@ -106,6 +106,122 @@
     });
     document.querySelectorAll('[data-tel]').forEach(a => { a.href = 'tel:' + PRACTICE.tel; if (!a.textContent.trim()) a.textContent = PRACTICE.phone; });
     document.querySelectorAll('[data-portal]').forEach(a => { a.href = PRACTICE.portal; a.target = '_blank'; a.rel = 'noopener'; });
+
+    /* ---- the appointment request form (demo: nothing is sent anywhere yet) ----
+       Every "Request appointment" button opens it, unless PRACTICE.booking holds a real booking link. */
+    const DEMO_FORM = !PRACTICE.booking;
+    let modal = null, lastFocus = null;
+    function buildModal() {
+        const chip = (name, val, type = 'radio', checked = false) =>
+            `<label class="opt"><input type="${type}" name="${name}" value="${val}"${checked ? ' checked' : ''}><span>${val}</span></label>`;
+        modal = document.createElement('div');
+        modal.className = 'rq';
+        modal.innerHTML = `
+        <div class="rq-back" data-close></div>
+        <div class="rq-panel" role="dialog" aria-modal="true" aria-labelledby="rq-title">
+            <button class="rq-x" type="button" aria-label="Close" data-close>×</button>
+            <form class="rq-form" novalidate>
+                <p class="eyebrow">Request an appointment</p>
+                <h2 id="rq-title">Let's find a time <em>for you.</em></h2>
+                <p class="rq-intro">It takes about a minute. We'll reach out within one business day to confirm.</p>
+
+                <fieldset>
+                    <legend>About you</legend>
+                    <div class="rq-grid">
+                        <label class="fld"><span>First name *</span><input name="first" autocomplete="given-name" required></label>
+                        <label class="fld"><span>Last name *</span><input name="last" autocomplete="family-name" required></label>
+                        <label class="fld"><span>Email *</span><input name="email" type="email" autocomplete="email" required></label>
+                        <label class="fld"><span>Phone *</span><input name="phone" type="tel" autocomplete="tel" required></label>
+                    </div>
+                    <div class="rq-row"><span class="rq-lab">Best way to reach you</span><div class="opts">${chip('contact', 'Phone call', 'radio', true)}${chip('contact', 'Text')}${chip('contact', 'Email')}</div></div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Your appointment</legend>
+                    <div class="rq-row"><span class="rq-lab">Type of therapy</span><div class="opts">${chip('type', 'Individual', 'radio', true)}${chip('type', 'Couples')}${chip('type', 'Family')}${chip('type', 'Not sure yet')}</div></div>
+                    <div class="rq-row"><span class="rq-lab">Session format</span><div class="opts">${chip('format', 'Telehealth', 'radio', true)}${chip('format', 'In person')}${chip('format', 'No preference')}</div></div>
+                    <div class="rq-row"><span class="rq-lab">Therapist</span><div class="opts">${chip('therapist', 'No preference', 'radio', true)}${chip('therapist', 'Charles Barrios')}${chip('therapist', 'Angelica M. Barrios')}</div></div>
+                    <div class="rq-row"><span class="rq-lab">Preferred times <small>(choose any)</small></span><div class="opts">${chip('times', 'Weekday mornings', 'checkbox')}${chip('times', 'Weekday afternoons', 'checkbox')}${chip('times', 'Evenings', 'checkbox')}</div></div>
+                    <div class="rq-grid">
+                        <label class="fld"><span>Payment</span><select name="pay"><option>Insurance</option><option>Self-pay</option><option>Not sure</option></select></label>
+                        <label class="fld"><span>Insurance plan <small>(optional)</small></span><input name="plan" placeholder="e.g. Aetna, Cigna"></label>
+                    </div>
+                    <label class="fld"><span>Anything that would help us schedule? <small>(optional)</small></span><textarea name="note" rows="3" placeholder="Days that work best, questions about fees…"></textarea></label>
+                    <p class="rq-privacy">For your privacy, please don't include health details here. We'll talk about what brings you in during a private conversation.</p>
+                </fieldset>
+
+                <label class="rq-consent"><input type="checkbox" name="consent" required><span>I understand this form is not for emergencies. If I'm in crisis I'll call or text <b>988</b>, or call <b>911</b>.</span></label>
+                <p class="rq-error" role="alert" hidden>Please fill in the highlighted fields.</p>
+                <button class="btn btn-primary rq-send" type="submit">Send request</button>
+                <p class="rq-demo">Demo preview: this form doesn't send anything yet.</p>
+            </form>
+            <div class="rq-done" hidden>
+                <div class="rq-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+                <h2 tabindex="-1">Thank you, <span class="rq-name"></span>.</h2>
+                <p>Your request is in. We'll reach out within one business day by <b class="rq-how"></b> to find a time that works for you.</p>
+                <p class="rq-small">Reaching out is the hardest step, and you've taken it.</p>
+                <button class="btn btn-ghost" type="button" data-close>Close</button>
+                <p class="rq-demo">Demo preview: nothing was sent.</p>
+            </div>
+        </div>`;
+        document.body.appendChild(modal);
+        const form = modal.querySelector('form'), done = modal.querySelector('.rq-done'), err = modal.querySelector('.rq-error');
+        modal.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeModal(); });
+        form.addEventListener('input', e => e.target.closest('.fld, .rq-consent')?.classList.remove('bad'));
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            let firstBad = null;
+            form.querySelectorAll('[required]').forEach(el => {
+                const ok = el.type === 'checkbox' ? el.checked : el.value.trim() && el.checkValidity();
+                el.closest('.fld, .rq-consent').classList.toggle('bad', !ok);
+                if (!ok && !firstBad) firstBad = el;
+            });
+            err.hidden = !firstBad;
+            if (firstBad) { firstBad.focus(); return; }
+            const f = new FormData(form);
+            const how = { 'Phone call': 'phone', 'Text': 'text', 'Email': 'email' }[f.get('contact')] || 'phone';
+            done.querySelector('.rq-name').textContent = f.get('first').trim();
+            done.querySelector('.rq-how').textContent = how;
+            form.hidden = true; done.hidden = false;
+            modal.querySelector('.rq-panel').scrollTop = 0;
+            done.querySelector('h2').focus();
+        });
+        // keep keyboard focus inside the window
+        modal.addEventListener('keydown', e => {
+            if (e.key === 'Escape') { closeModal(); return; }
+            if (e.key !== 'Tab') return;
+            const f = [...modal.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].filter(el => el.offsetParent);
+            if (!f.length) return;
+            if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+            else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+        });
+    }
+    function openModal() {
+        if (!modal) buildModal();
+        const form = modal.querySelector('form');
+        form.reset(); form.hidden = false;
+        form.querySelectorAll('.bad').forEach(el => el.classList.remove('bad'));
+        modal.querySelector('.rq-error').hidden = true;
+        modal.querySelector('.rq-done').hidden = true;
+        lastFocus = document.activeElement;
+        document.body.classList.remove('menu-open');
+        document.body.classList.add('rq-open');
+        requestAnimationFrame(() => { modal.classList.add('on'); setTimeout(() => modal.querySelector('input[name="first"]').focus({ preventScroll: true }), 350); });
+    }
+    function closeModal() {
+        if (!modal) return;
+        modal.classList.remove('on');
+        document.body.classList.remove('rq-open');
+        if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    }
+    if (DEMO_FORM) {
+        document.addEventListener('click', e => {
+            const a = e.target.closest('[data-book]');
+            if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            openModal();
+        }, true);
+    }
 
     /* ---- the draft note ---- */
     const dn = document.querySelector('.draft-note button');
