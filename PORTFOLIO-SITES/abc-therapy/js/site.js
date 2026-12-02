@@ -108,7 +108,8 @@
     document.querySelectorAll('[data-portal]').forEach(a => { a.href = PRACTICE.portal; a.target = '_blank'; a.rel = 'noopener'; });
 
     /* ---- the appointment request form (demo: nothing is sent anywhere yet) ----
-       Every "Request appointment" button opens it, unless PRACTICE.booking holds a real booking link. */
+       Only the Contact page's own Request appointment button opens it; the other buttons lead to that page.
+       Once PRACTICE.booking holds a real booking link, every button goes there instead. */
     const DEMO_FORM = !PRACTICE.booking;
     let modal = null, lastFocus = null;
     function buildModal() {
@@ -216,7 +217,7 @@
     }
     if (DEMO_FORM) {
         document.addEventListener('click', e => {
-            const a = e.target.closest('[data-book]');
+            const a = e.target.closest('#book [data-book]');   // only the button in the Contact page's Call Us card
             if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
             e.preventDefault();
             openModal();
