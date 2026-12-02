@@ -151,6 +151,20 @@ void main(){
         mask.width = MW; mask.height = MH;
         const mx = mask.getContext('2d');
         mx.fillStyle = '#000'; mx.fillRect(0, 0, MW, MH);
+        // keep the wipe map the same shape as the screen (it's redrawn, stretched, when the screen turns)
+        function fitMask() {
+            const r = canvas.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            const h = Math.max(40, Math.min(900, Math.round(MW * r.height / r.width)));
+            if (h === MH) return;
+            const old = document.createElement('canvas'); old.width = MW; old.height = MH;
+            old.getContext('2d').drawImage(mask, 0, 0);
+            MH = h; mask.height = MH;
+            mx.fillStyle = '#000'; mx.fillRect(0, 0, MW, MH);
+            mx.drawImage(old, 0, 0, MW, MH);
+        }
+        fitMask();
+        const brush = () => Math.min(MW, MH) * .1;
         let img = null, tMask = null, raf = 0, last = 0, t = 0, shown = 0, running = false, ready = false;
         let lastPt = null, wiped = 0;
 
@@ -183,14 +197,14 @@ void main(){
             return [(e.clientX - r.left) / r.width * MW, (e.clientY - r.top) / r.height * MH];
         }
         function wipe(pt) {
-            const rad = MW * .085;
+            const rad = brush();
             const from = lastPt || pt;
             const dist = Math.hypot(pt[0] - from[0], pt[1] - from[1]);
             stroke(from, pt, rad);
             lastPt = pt;
             wiped += dist;
-            if (wiped > MW * 1.2 && hooks.wiped) { hooks.wiped(); hooks.wiped = null; }
-            if (hooks.wipe) hooks.wipe(Math.min(1, dist / (MW * .12)));
+            if (wiped > Math.min(MW, MH) * 1.2 && hooks.wiped) { hooks.wiped(); hooks.wiped = null; }
+            if (hooks.wipe) hooks.wipe(Math.min(1, dist / (brush() * 1.4)));
         }
         const isMouse = e => e.pointerType === 'mouse';
         canvas.addEventListener('pointerdown', e => { lastPt = toMask(e); wipe(lastPt); });
@@ -207,7 +221,7 @@ void main(){
         function ghostWipe() {
             if (ghost !== null) return;
             ghost = 0;
-            const pts = [[.18, .42], [.5, .36], [.82, .44], [.6, .52], [.3, .56], [.55, .62], [.8, .6]];
+            const pts = [[.3, .44], [.5, .38], [.7, .45], [.55, .52], [.35, .55], [.5, .6], [.68, .58]];
             const total = 2.6;
             const step = () => {
                 if (ghost > total) { lastPt = null; return; }
@@ -215,7 +229,7 @@ void main(){
                 const s = f * f * (3 - 2 * f);
                 const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * s, y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * s;
                 const pt = [x * MW, y * MH];
-                stroke(lastPt || pt, pt, MW * .075); lastPt = pt;
+                stroke(lastPt || pt, pt, brush() * .9); lastPt = pt;
                 ghost += 1 / 60;
                 requestAnimationFrame(step);
             };
@@ -230,7 +244,8 @@ void main(){
             // the frost slowly grows back
             fadeAcc += dt;
             if (fadeAcc > 1 / 30) { mx.fillStyle = 'rgba(0,0,0,.022)'; mx.fillRect(0, 0, MW, MH); fadeAcc = 0; }
-            sizeCanvas(canvas, 1.3e6);
+            sizeCanvas(canvas, 1.6e6);
+            fitMask();
             gl.viewport(0, 0, canvas.width, canvas.height);
             gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tMask);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask);

@@ -52,7 +52,7 @@
     })();
 
     /* ---- the fridge ---- */
-    const door = document.querySelector('.door');
+    const door = document.body;   // gets .wiped once the glass has been wiped, which hides the hint
     const G = window.PierraGlass;
     const fridge = G && G.FridgeGlass(document.getElementById('glass'), 'assets/can.jpg', {
         wipe: k => Sound.frost(k),

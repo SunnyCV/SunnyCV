@@ -33,7 +33,7 @@ body {
 }
 
 /* the bar's warm lights drifting through the dark */
-.leaks { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.leaks { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; opacity: .5; }
 .leaks i { position: absolute; display: block; }
 .beam {
     top: -20%; height: 140%; width: 16vw; min-width: 110px; filter: blur(30px); mix-blend-mode: screen; border-radius: 50%;
@@ -57,40 +57,34 @@ body {
 
 /* ---------- the one screen ---------- */
 .stage {
-    position: relative; z-index: 2; height: 100vh; height: 100svh;
+    position: relative; z-index: 2; height: 100vh; height: 100svh; pointer-events: none;
     display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: center;
     padding: calc(22px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));
 }
 .brand { text-align: center; }
-.logo { margin: 0; font-family: var(--script); font-weight: 400; font-size: clamp(60px, min(11vw, 11vh), 128px); line-height: .95; color: var(--cream); text-shadow: 0 0 40px rgba(255,214,160,.25); }
+.logo { margin: 0; font-family: var(--script); font-weight: 400; font-size: clamp(64px, min(12vw, 13vh), 150px); line-height: .95; color: var(--cream); text-shadow: 0 2px 24px rgba(14,12,10,.55), 0 0 40px rgba(255,214,160,.25); }
 .logo span { display: inline-block; padding: 0 .12em; opacity: 0; filter: blur(14px); transform: translateY(10px); animation: arrive 2.4s var(--ease) .3s forwards; }
 @keyframes arrive { to { opacity: 1; filter: blur(0); transform: none; } }
-.tag { margin: 4px 0 0; font-size: clamp(9.5px, 1vw, 12px); letter-spacing: .14em; text-transform: uppercase; color: var(--cream-2); opacity: 0; animation: fadein 2s var(--ease) 1.3s forwards; }
+.tag { text-shadow: 0 1px 10px rgba(14,12,10,.7); margin: 4px 0 0; font-size: clamp(9.5px, 1vw, 12px); letter-spacing: .14em; text-transform: uppercase; color: var(--cream-2); opacity: 0; animation: fadein 2s var(--ease) 1.3s forwards; }
 @keyframes fadein { to { opacity: 1; } }
 
-/* the fridge door: as tall as the screen allows */
-.door-slot { width: 100%; height: 100%; display: grid; place-items: center; padding: 18px 0; min-height: 0; }
-.door {
-    position: relative; aspect-ratio: 1024 / 1272;
-    height: min(100%, calc((100vw - 60px) * 1.242)); width: auto;
-    padding: 12px; border-radius: 20px;
-    background: linear-gradient(110deg, #4a4843, #2a2926 18%, #5b5852 50%, #2c2b28 82%, #48463f);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 4px rgba(0,0,0,.6), 0 60px 120px -40px rgba(0,0,0,.95), 0 0 120px -10px rgba(243,167,59,.2);
-    opacity: 0; animation: fadein 1.8s var(--ease) .8s forwards;
-}
-.door-light { position: absolute; left: 12px; right: 12px; top: 12px; height: 40%; border-radius: 9px 9px 0 0; z-index: 2; pointer-events: none; background: radial-gradient(70% 80% at 50% 0%, rgba(255,240,215,.26), transparent 70%); animation: flicker 7s steps(1) infinite; }
-@keyframes flicker { 0%, 100% { opacity: 1; } 61% { opacity: .8; } 62% { opacity: 1; } 63% { opacity: .9; } 64% { opacity: 1; } }
-.glass, .glass-fallback { display: block; width: 100%; height: 100%; border-radius: 9px; touch-action: none; cursor: grab; }
-.glass-fallback { display: none; object-fit: cover; filter: blur(6px) brightness(1.1) saturate(.7); }
+/* the fridge glass: the whole screen */
+.fridge { position: fixed; inset: 0; z-index: 0; opacity: 0; animation: fadein 1.8s var(--ease) .2s forwards; }
+.glass, .glass-fallback { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.glass:active { cursor: grabbing; }
+.glass-fallback { display: none; object-fit: cover; filter: blur(8px) brightness(1.05) saturate(.7); }
 .no-gl .glass { display: none; }
 .no-gl .glass-fallback { display: block; }
-.handle { position: absolute; right: -14px; top: 22%; width: 10px; height: 56%; border-radius: 8px; background: linear-gradient(90deg, #6d6a63, #b5b1a8 40%, #5a5852); box-shadow: 4px 6px 14px rgba(0,0,0,.6); }
-.wipe-hint { position: absolute; left: 0; right: 0; bottom: 28px; margin: 0; text-align: center; z-index: 3; pointer-events: none; transition: opacity 1s var(--ease); }
+/* a soft dark shade at the top and bottom, so the name and buttons read on the frost */
+.shade { position: absolute; inset: 0; pointer-events: none; background:
+    linear-gradient(180deg, rgba(14,12,10,.72) 0%, rgba(14,12,10,.32) 16%, transparent 30%, transparent 72%, rgba(14,12,10,.38) 86%, rgba(14,12,10,.75) 100%),
+    radial-gradient(120% 80% at 50% 50%, transparent 55%, rgba(14,12,10,.35)); }
+.wipe-hint { margin: 0; align-self: end; padding-bottom: 18px; pointer-events: none; transition: opacity 1s var(--ease); opacity: 0; animation: fadein 1.4s var(--ease) 2.4s forwards; }
 .wipe-hint span { display: inline-block; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--night); background: rgba(239,229,211,.78); padding: 8px 15px; border-radius: 99px; }
-.door.wiped .wipe-hint { opacity: 0; }
+.wiped .wipe-hint { opacity: 0 !important; animation: none; }
 
 /* waitlist + Instagram */
-.actions { display: flex; align-items: center; gap: 14px; opacity: 0; animation: fadein 1.6s var(--ease) 1.8s forwards; }
+.actions { pointer-events: auto; display: flex; align-items: center; gap: 14px; opacity: 0; animation: fadein 1.6s var(--ease) 1.8s forwards; }
 .btn-wait {
     border: 0; cursor: pointer; border-radius: 99px; padding: 15px 28px;
     font: 500 11px var(--sans); font-stretch: 115%; letter-spacing: .24em; text-transform: uppercase; color: var(--night);
@@ -98,7 +92,7 @@ body {
     box-shadow: 0 14px 34px -14px rgba(226,88,31,.8); transition: filter .4s, transform .4s var(--ease);
 }
 .btn-wait:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.ig { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--cream); border: 1px solid rgba(239,229,211,.35); transition: background .4s, color .4s, border-color .4s; }
+.ig { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--cream); border: 1px solid rgba(239,229,211,.45); background: rgba(14,12,10,.3); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background .4s, color .4s, border-color .4s; }
 .ig:hover { background: var(--cream); color: var(--night); border-color: var(--cream); }
 .ig svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .ig svg circle:last-child { fill: currentColor; stroke: none; }
@@ -132,10 +126,8 @@ body {
 
 @media (max-width: 560px) {
     .stage { padding-left: 16px; padding-right: 16px; }
-    .door { padding: 9px; border-radius: 17px; }
-    .handle { right: -11px; width: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition: none !important; }
-    .logo span, .tag, .door, .actions { opacity: 1; filter: none; transform: none; }
+    .logo span, .tag, .fridge, .actions, .wipe-hint { opacity: 1; filter: none; transform: none; }
 }
