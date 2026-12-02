@@ -157,6 +157,7 @@ section { padding: 96px 0; position: relative; }
 .hero .btns { justify-content: center; margin-top: 34px; }
 .hero .chips { justify-content: center; margin-top: 40px; }
 .page-hero { padding: 80px 0 72px; }
+.hero:not(.page-hero) { padding-bottom: 64px; }
 .page-hero h1 { font-size: clamp(36px, 5.4vw, 60px); }
 
 /* ---------- grids & cards ---------- */
@@ -212,8 +213,8 @@ section { padding: 96px 0; position: relative; }
 .steps-sec .sec-head { margin-bottom: 36px; }
 .steps-sec h2 { font-size: clamp(28px, 3.6vw, 40px); }
 .steps-sec .steps { grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 1040px; margin: 0 auto; }
-.steps-sec .step { padding: 26px 24px; border-radius: 22px; }
-.steps-sec .step::before { width: 38px; height: 38px; font-size: 18px; margin-bottom: 14px; }
+.steps-sec .step { padding: 26px 24px; border-radius: 22px; text-align: center; }
+.steps-sec .step::before { width: 38px; height: 38px; font-size: 18px; margin: 0 auto 14px; }
 .steps-sec .step h3 { font-size: 21px; }
 .steps-sec .step p { font-size: 15px; line-height: 1.6; margin-top: 6px; }
 
@@ -333,6 +334,7 @@ main:has(> .cta-band:last-child) + .site-foot .wrap { border-top: 1px solid rgba
 @media (max-width: 860px) {
     section { padding: 72px 0; }
     .hero { padding: 64px 0 76px; }
+    .hero:not(.page-hero) { padding-bottom: 46px; }
     .page-hero { padding: 56px 0 52px; }
     .split, .contact-grid, .svc-row { grid-template-columns: 1fr; gap: 36px; }
     .cards, .cards.two, .steps, .info-list { grid-template-columns: 1fr; }
@@ -343,8 +345,8 @@ main:has(> .cta-band:last-child) + .site-foot .wrap { border-top: 1px solid rgba
 @media (max-width: 600px) {
     .steps-sec { padding: 56px 0; }
     .steps-sec .steps { grid-template-columns: 1fr; gap: 14px; }
-    .steps-sec .step { display: grid; grid-template-columns: 38px 1fr; column-gap: 16px; padding: 20px; }
-    .steps-sec .step::before { grid-row: span 2; margin: 0; }
+    .steps-sec .step { display: grid; grid-template-columns: 38px 1fr; column-gap: 16px; padding: 20px; text-align: left; }
+    .steps-sec .step::before { grid-row: span 2; margin: 0; align-self: center; }
     .steps-sec .step h3 { align-self: center; }
     .steps-sec .step p { grid-column: 2; }
     .pillars-sec { padding: 52px 0; }
