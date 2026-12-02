@@ -444,3 +444,10 @@ main:has(> .cta-band:last-child) + .site-foot .wrap { border-top: 1px solid rgba
     .faq summary::after { right: 18px; }
     .faq .ans { padding: 0 18px 16px; }
 }
+
+/* contact: the call-us block, centred and larger */
+.call-top { text-align: center; padding: 8px 0 6px; }
+.call-top h2 { font-size: clamp(40px, 5.4vw, 58px); line-height: 1.05; }
+.call-top .c-big { font-size: clamp(46px, 7vw, 76px); margin: 8px 0 10px; }
+.call-top p:not(.eyebrow) { color: var(--ink-2); margin: 0 auto 22px; max-width: 420px; }
+.call-top .btns { justify-content: center; }

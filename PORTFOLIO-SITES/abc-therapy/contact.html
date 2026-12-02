@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/site.css?v=20261209">
+<link rel="stylesheet" href="css/site.css?v=20261210">
 <script>
 document.documentElement.className = 'js';
 try { if (sessionStorage.getItem('abc-veil')) { sessionStorage.removeItem('abc-veil'); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('arrive'); } } catch (e) {}
@@ -33,11 +33,13 @@ try { if (sessionStorage.getItem('abc-veil')) { sessionStorage.removeItem('abc-v
 <section style="padding-top:20px">
     <div class="wrap contact-grid">
         <div class="card rv" id="book">
-            <p class="eyebrow">Book or ask a question</p>
-            <h2>Call us</h2>
-            <a class="c-big" data-tel href="tel:+16462356133">646.235.6133</a>
-            <p style="color:var(--ink-2)">Or request an appointment online and we'll get back to you.</p>
-            <div class="btns"><a class="btn btn-primary" data-book href="contact.html#book">Request appointment</a></div>
+            <div class="call-top">
+                <p class="eyebrow">Book or ask a question</p>
+                <h2>Call us</h2>
+                <a class="c-big" data-tel href="tel:+16462356133">646.235.6133</a>
+                <p>Or request an appointment online and we'll get back to you.</p>
+                <div class="btns"><a class="btn btn-primary" data-book href="contact.html#book">Request appointment</a></div>
+            </div>
             <div class="c-rows">
                 <div class="c-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><div><b>Location</b><span>New York City · Telehealth available<br><span class="draft">Office address, if seeing clients in person</span></span></div></div>
                 <div class="c-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>Hours</b><span><span class="draft">Monday to Friday, by appointment · Evening times available</span></span></div></div>
@@ -70,6 +72,6 @@ try { if (sessionStorage.getItem('abc-veil')) { sessionStorage.removeItem('abc-v
 </main>
 <footer data-site-foot></footer>
 <div class="draft-note" role="note"><button aria-label="Hide this note">×</button><b>Draft preview.</b> Text highlighted <span class="draft">like this</span> is placeholder until Charles and Angelica confirm it.</div>
-<script src="js/site.js?v=20261209"></script>
+<script src="js/site.js?v=20261210"></script>
 </body>
 </html>
