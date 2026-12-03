@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   HOT n' TRENDY — chrome, neon, glossy magazine pages
+   TREND Portal — chrome, neon, glossy magazine pages
    Hot side = flame orange → hot pink. Cool side = ice cyan → violet.
    Neon is an accent only; the pages themselves stay silver and white.
    ═══════════════════════════════════════════════════════════ */
@@ -90,15 +90,19 @@ button { font: inherit; color: inherit; }
     -webkit-background-clip: text; background-clip: text;
     color: transparent;
 }
-.wm .hot    { filter: drop-shadow(0 0.035em 0 rgba(20,23,28,0.55)) drop-shadow(0 0 0.08em rgba(255,106,61,0.9)) drop-shadow(0 0 0.28em rgba(255,61,139,0.5)); animation: heat 2.8s ease-in-out infinite; }
-.wm .trendy { filter: drop-shadow(0 0.035em 0 rgba(20,23,28,0.55)) drop-shadow(0 0 0.08em rgba(41,227,255,0.9)) drop-shadow(0 0 0.28em rgba(139,92,255,0.45)); }
-.wm .n      { font-size: 0.55em; filter: drop-shadow(0 0.06em 0 rgba(20,23,28,0.55)); letter-spacing: 0; text-transform: none; }
+.wm .trend  { filter: drop-shadow(0 0.035em 0 rgba(20,23,28,0.55)) drop-shadow(0 0 0.08em rgba(255,106,61,0.9)) drop-shadow(0 0 0.28em rgba(255,61,139,0.5)); animation: heat 2.8s ease-in-out infinite; }
+.wm .portal {
+    /* "Portal": the elegant italic serif, chrome with an ice glow */
+    font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -0.01em;
+    font-size: 1.32em; line-height: 0.7; padding: 0 0.08em 0.06em 0.02em;
+    filter: drop-shadow(0 0.03em 0 rgba(20,23,28,0.5)) drop-shadow(0 0 0.06em rgba(41,227,255,0.9)) drop-shadow(0 0 0.22em rgba(139,92,255,0.45));
+}
 @keyframes heat {
     0%, 100% { filter: drop-shadow(0 0.035em 0 rgba(20,23,28,0.55)) drop-shadow(0 0 0.08em rgba(255,106,61,0.9)) drop-shadow(0 0 0.28em rgba(255,61,139,0.5)); }
     50%      { filter: drop-shadow(0 0.035em 0 rgba(20,23,28,0.55)) drop-shadow(0 -0.03em 0.12em rgba(255,179,71,0.95)) drop-shadow(0 -0.06em 0.36em rgba(255,61,139,0.62)); }
 }
-/* frost glints on TRENDY */
-.wm .trendy::after {
+/* frost glints on Portal */
+.wm .portal::after {
     content: '';
     position: absolute; inset: -0.15em;
     background:
@@ -110,6 +114,33 @@ button { font: inherit; color: inherit; }
     pointer-events: none;
 }
 @keyframes glint { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+
+/* ── The portal ───────────────────────────────────────────────
+   A chrome ring with a hot-to-cool glow and a soft swirl inside: the doorway the week's finds come through. */
+.portal-ring {
+    position: absolute; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+    background:
+        radial-gradient(circle, transparent 57%, rgba(255,255,255,0.0) 58%),
+        conic-gradient(from 0deg, #ffffff, #9aa3ad, #f4f6f8, #6f7883, #dfe4ea, #ffffff, #8a939e, #f4f6f8, #ffffff);
+    -webkit-mask: radial-gradient(circle, transparent 0 58%, #000 59% 69%, transparent 70%);
+            mask: radial-gradient(circle, transparent 0 58%, #000 59% 69%, transparent 70%);
+    filter: drop-shadow(0 0 10px rgba(255,106,61,0.75)) drop-shadow(0 0 26px rgba(41,227,255,0.55));
+    animation: portalSpin 18s linear infinite;
+}
+.portal-core {
+    position: absolute; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+    background:
+        conic-gradient(from 0deg, rgba(255,106,61,0.55), rgba(255,61,139,0.45), rgba(139,92,255,0.45), rgba(41,227,255,0.55), rgba(43,255,154,0.35), rgba(255,179,71,0.5), rgba(255,106,61,0.55));
+    -webkit-mask: radial-gradient(circle, #000 0 40%, transparent 62%);
+            mask: radial-gradient(circle, #000 0 40%, transparent 62%);
+    filter: blur(10px);
+    animation: portalSpin 9s linear infinite reverse, portalPulse 4s ease-in-out infinite;
+}
+@keyframes portalSpin { to { transform: rotate(1turn); } }
+@keyframes portalPulse { 50% { opacity: 0.6; } }
+.cover .portal-ring, .cover .portal-core { z-index: 1; width: min(62%, 470px); right: -4%; bottom: 8px; }
+.cover .portal-core { width: min(56%, 420px); right: -1%; bottom: 33px; }
+@media (prefers-reduced-motion: reduce) { .portal-ring, .portal-core { animation: none; } }
 
 /* ── Ticker ───────────────────────────────────────────────── */
 .ticker {
@@ -692,8 +723,11 @@ button { font: inherit; color: inherit; }
     .cover-top span + span { display: none; }
     /* the wordmark stacks like a magazine masthead */
     .cover .wm { flex-direction: column; align-items: flex-start; gap: 0; font-size: 19cqw; margin-top: 14px; }
-    .cover .wm .n { font-size: 0.42em; margin: 0.06em 0 0.02em 0.04em; }
+    .cover .wm .portal { margin: -0.02em 0 0 0.02em; }
     .cover-art { position: relative; right: auto; bottom: auto; width: 74%; margin: -6px auto -10px; order: 0; }
+    /* the portal rings sit around the product, which is in the page flow on phones */
+    .cover .portal-ring { width: 80cqw; right: auto; bottom: auto; left: calc(10cqw + 20px); top: calc(36.7cqw + 28px); }
+    .cover .portal-core { width: 72cqw; right: auto; bottom: auto; left: calc(14cqw + 20px); top: calc(40.7cqw + 28px); }
     .flare { right: 18%; top: 30%; width: 160px; height: 160px; }
     .cover-lines { max-width: none; gap: 14px; margin-top: 8px; }
     .cover-line p { font-size: 21px; }

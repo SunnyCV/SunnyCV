@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brand Board | Hot n' Trendy</title>
+<title>Brand Board | TREND Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -35,8 +35,9 @@
     background: linear-gradient(160deg, #1b1f26, #0b0d10);
     font-family: var(--display); font-weight: 900; font-size: 22px; letter-spacing: -0.04em;
 }
-.mark span { background: var(--chrome); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.mark .h { filter: drop-shadow(0 0 4px rgba(255,106,61,0.9)); }
+.mark { position: relative; overflow: hidden; }
+.mark .ring { position: absolute; inset: 6px; border-radius: 50%; background: conic-gradient(#fff, #9aa3ad, #f4f6f8, #6f7883, #fff); -webkit-mask: radial-gradient(circle, transparent 0 60%, #000 62% 72%, transparent 74%); mask: radial-gradient(circle, transparent 0 60%, #000 62% 72%, transparent 74%); filter: drop-shadow(0 0 3px rgba(255,106,61,0.9)) drop-shadow(0 0 6px rgba(41,227,255,0.7)); }
+.mark span { position: relative; background: var(--chrome); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .mark .t { filter: drop-shadow(0 0 4px rgba(41,227,255,0.9)); }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
 .sw { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
@@ -70,7 +71,7 @@
 
 <header class="site-head">
     <div class="wrap head-row">
-        <a class="wm" href="index.html" aria-label="Hot n' Trendy, home"><span class="hot">Hot</span><span class="n">n'</span><span class="trendy">Trendy</span></a>
+        <a class="wm" href="index.html" aria-label="TREND Portal, home"><span class="trend">Trend</span><span class="portal">Portal</span></a>
         <div class="head-tools"><a class="btn" href="index.html">Back to the store<svg class="icon"><use href="#i-arrow"/></svg></a></div>
     </div>
 </header>
@@ -78,24 +79,24 @@
 <main class="wrap bb">
     <section class="bb-hero">
         <div class="sec-kicker" style="justify-content:center">Brand board · v1</div>
-        <h1 class="wm" style="margin-top:18px"><span class="hot">Hot</span><span class="n">n'</span><span class="trendy">Trendy</span></h1>
+        <h1 class="wm" style="margin-top:18px"><span class="trend">Trend</span><span class="portal">Portal</span></h1>
         <p>A Y2K cyber shopping magazine: chrome and neon on glossy silver pages.</p>
     </section>
 
     <div class="bb-row">
         <section class="bb-card">
             <h2>Wordmark on dark</h2>
-            <div class="wm-dark"><span class="wm"><span class="hot">Hot</span><span class="n">n'</span><span class="trendy">Trendy</span></span></div>
+            <div class="wm-dark"><span class="wm"><span class="trend">Trend</span><span class="portal">Portal</span></span></div>
             <div class="wm-small">
-                <div class="mark" title="App icon"><span class="h">H</span><span class="t">T</span></div>
-                <span class="wm" style="font-size:22px"><span class="hot">Hot</span><span class="n">n'</span><span class="trendy">Trendy</span></span>
+                <div class="mark" title="App icon"><i class="ring" aria-hidden="true"></i><span class="t">T</span></div>
+                <span class="wm" style="font-size:22px"><span class="trend">Trend</span><span class="portal">Portal</span></span>
             </div>
         </section>
         <section class="bb-card">
             <h2>Hot and cool, one system</h2>
             <div class="duo">
                 <div class="h"><h3 class="hot-text">Hot</h3><p>Flames and heat. What's blowing up right now: heat meters, hot prices, sold-out alerts.</p></div>
-                <div class="c"><h3 class="cool-text">Trendy</h3><p>Frost and ice. What stays cool: staying power, frost meters, and every dupe.</p></div>
+                <div class="c"><h3 class="cool-text">Cool</h3><p>Frost and ice. What stays cool: staying power, frost meters, and every dupe.</p></div>
             </div>
             <div style="display:grid;gap:12px;margin-top:18px">
                 <div class="meter heat"><svg class="icon"><use href="#i-flame"/></svg><span class="bar"><i style="width:94%"></i></span><span>94</span></div>
@@ -161,7 +162,7 @@
         <h2>Rules</h2>
         <ul class="rule-list">
             <li><b>Neon is an accent, never a background.</b> Pages stay silver and white; colour lands on badges, meters, prices and glows.</li>
-            <li><b>Hot is warm, Trendy is cool.</b> Flame colours only for heat and urgency; ice colours only for staying power and dupes.</li>
+            <li><b>Heat is warm, frost is cool.</b> Flame colours only for heat and urgency; ice colours only for staying power and dupes.</li>
             <li><b>Magazine for features, clean cards for shopping.</b> Cover layouts and collages set the mood; product grids stay tidy and easy to compare.</li>
             <li><b>Motion stays smooth.</b> Shimmer, sparkle and shine on hover; nothing that slows a phone down.</li>
             <li><b>Dupes, never fakes.</b> Only products sold under their own brand, labelled "similar to".</li>

@@ -1,6 +1,6 @@
 /* Renders the homepage from the catalogue in data.js. */
 (function () {
-    var D = window.HNT, P = D.products;
+    var D = window.TP, P = D.products;
     var $ = function (s) { return document.querySelector(s); };
     var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var icon = function (id) { return '<svg class="icon"><use href="#i-' + id + '"/></svg>'; };
