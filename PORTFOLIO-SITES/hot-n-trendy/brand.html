@@ -26,7 +26,8 @@
 .bb-card { border-radius: 22px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 24px; }
 .bb-card h2 { margin: 0 0 16px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); font-weight: 700; }
 .wm-dark { border-radius: 18px; padding: 34px 20px; display: grid; place-items: center; background: linear-gradient(160deg, #1b1f26, #0b0d10); }
-.wm-dark .wm { font-size: 44px; }
+.wm-dark { container-type: inline-size; }
+.wm-dark .wm { font-size: min(44px, 10cqw); }   /* shrinks to fit narrow phone cards; 44px everywhere else */
 .wm-small { display: flex; gap: 22px; align-items: center; justify-content: center; padding: 22px 0 0; flex-wrap: wrap; }
 .mark {
     width: 64px; height: 64px; border-radius: 16px;
