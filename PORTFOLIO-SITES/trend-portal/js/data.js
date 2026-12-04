@@ -1,9 +1,9 @@
 /* Sample catalogue for the prototype.
    Every product and brand here is made up. The fields are the ones the data tool will
-   fill in later (heat and frost scores, prices, stock, platform, resale and dupes),
+   fill in later (trend and frost scores, prices, stock, platform, resale and dupes),
    so the live data can replace this file without changing the pages. */
 window.TP = {
-    issue: { number: 1, title: "This Week's Heat", date: 'Week of Nov 16' },
+    issue: { number: 1, title: "This Week's Trends", date: 'Week of Nov 16' },
 
     platforms: {
         tiktok:    { name: 'TikTok',    short: 'TT' },

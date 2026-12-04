@@ -13,7 +13,7 @@
 </head>
 <body>
 
-<!-- Icons and the heat-haze filter -->
+<!-- Icons and the haze filter -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
         <filter id="heatHaze" x="-10%" y="-10%" width="120%" height="120%">
@@ -23,7 +23,7 @@
             <feDisplacementMap in="SourceGraphic" scale="7"/>
         </filter>
     </defs>
-    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12.6 2.3c.4 2.6-.6 4.4-2 6-1.5 1.7-3.1 3.4-3.1 6.2A5.5 5.5 0 0 0 13 20c3 0 5.5-2.4 5.5-5.6 0-2.3-1-3.9-2.2-5.2.1 1.4-.3 2.6-1.3 3.4.2-3.8-1.1-7.6-2.4-10.3zM12 21.5c-1.7 0-3-1.3-3-3 0-1.6 1-2.5 2-3.6.2 1 .8 1.6 1.6 2 .3-1 .2-2 .1-2.9 1.3 1 2.3 2.3 2.3 4.2 0 1.8-1.3 3.3-3 3.3z"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M2.5 17.5 9 11l4 4 8-8.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 6.2h6.3v6.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-frost" viewBox="0 0 24 24"><path d="M11 2h2v4.2l2.3-2.3 1.4 1.4L13 9v2h2l3.7-3.7 1.4 1.4L17.8 11H22v2h-4.2l2.3 2.3-1.4 1.4L15 13h-2v2l3.7 3.7-1.4 1.4-2.3-2.3V22h-2v-4.2l-2.3 2.3-1.4-1.4L11 15v-2H9l-3.7 3.7-1.4-1.4L6.2 13H2v-2h4.2L3.9 8.7l1.4-1.4L9 11h2V9L7.3 5.3l1.4-1.4L11 6.2z"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.8 4.8-1.4 1.4-4.8-4.8A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></symbol>
     <symbol id="i-bag" viewBox="0 0 24 24"><path d="M7 7V6a5 5 0 0 1 10 0v1h3l-1 14H5L4 7zm2 0h6V6a3 3 0 0 0-6 0zm-2.9 2 .8 10h10.2l.8-10z"/></symbol>
@@ -50,7 +50,7 @@
             <a href="brand.html">Brand</a>
         </nav>
         <div class="head-tools">
-            <label class="search"><svg class="icon"><use href="#i-search"/></svg><span class="sr-only">Search</span><input type="search" id="q" placeholder="Search the heat…"></label>
+            <label class="search"><svg class="icon"><use href="#i-search"/></svg><span class="sr-only">Search</span><input type="search" id="q" placeholder="Search the trends…"></label>
             <button class="icon-btn" aria-label="Saved items"><svg class="icon"><use href="#i-bag"/></svg></button>
             <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false"><svg class="icon"><use href="#i-menu"/></svg></button>
         </div>
@@ -87,7 +87,7 @@
             </div>
 
             <div class="cover-cta">
-                <a class="btn hot" href="#hot"><svg class="icon"><use href="#i-flame"/></svg>Shop the heat</a>
+                <a class="btn hot" href="#hot"><svg class="icon"><use href="#i-flame"/></svg>Shop the trends</a>
                 <a class="btn cool" href="#dupes"><svg class="icon"><use href="#i-frost"/></svg>Find dupes</a>
             </div>
 
@@ -98,7 +98,7 @@
 
         <aside class="heat-index" aria-labelledby="hiTitle">
             <div class="panel-head">
-                <h2 id="hiTitle"><span class="hot-text">Heat index</span></h2>
+                <h2 id="hiTitle"><span class="hot-text">Trend index</span></h2>
                 <span class="stamp" id="hiStamp">Updated 2h ago</span>
             </div>
             <ol class="hi-list" id="heatIndex"></ol>
@@ -112,7 +112,7 @@
     <div class="wrap">
         <div class="sec-head reveal">
             <div>
-                <div class="sec-kicker"><svg class="icon" style="color:var(--flame)"><use href="#i-flame"/></svg>Heating up across the internet</div>
+                <div class="sec-kicker"><svg class="icon" style="color:var(--flame)"><use href="#i-flame"/></svg>Trending across the internet</div>
                 <h2 class="sec-title"><span class="hot-text">Hot</span> right <span class="serif">now</span></h2>
             </div>
         </div>
@@ -121,7 +121,7 @@
             <div class="filters" id="catFilters" aria-label="Filter by category"></div>
         </div>
         <div class="grid" id="hotGrid"></div>
-        <div class="more-row"><button class="btn" id="moreBtn" hidden>Show all the heat</button></div>
+        <div class="more-row"><button class="btn" id="moreBtn" hidden>Show all the trends</button></div>
     </div>
 </section>
 
@@ -174,7 +174,7 @@
 <section class="wrap">
     <div class="signup reveal">
         <div>
-            <h2>Get the heat <span class="serif">before</span> it sells out</h2>
+            <h2>Get the trends <span class="serif">before</span> it sells out</h2>
             <p>One email a week: the hottest finds, the best dupes and what's about to blow up.</p>
         </div>
         <form onsubmit="event.preventDefault(); this.querySelector('button').textContent='You\'re in';">

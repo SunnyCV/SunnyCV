@@ -23,7 +23,7 @@
     }).join('');
     $('#ticker').innerHTML = ticks + ticks;     // doubled so the loop is seamless
 
-    /* ── Cover product and heat index ── */
+    /* ── Cover product and trend index ── */
     var lead = P.filter(function (p) { return p.id === 'glaze-lip-oil'; })[0] || byHeat[0];
     $('#coverArt').innerHTML = hntArt(lead.art, lead.hue);
     $('#heatIndex').innerHTML = byHeat.slice(0, 5).map(function (p, i) {
