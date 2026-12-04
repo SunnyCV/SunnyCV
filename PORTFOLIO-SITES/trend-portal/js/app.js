@@ -10,7 +10,7 @@
     var byFrost = P.slice().sort(function (a, b) { return b.frost - a.frost; });
     var cheapestDupe = function (p) { return p.dupes.reduce(function (m, d) { return d.price < m.price ? d : m; }, p.dupes[0]); };
     var meter = function (kind, value) {
-        return '<div class="meter ' + kind + '">' + icon(kind === 'heat' ? 'flame' : 'frost') +
+        return '<div class="meter ' + kind + '">' + icon(kind === 'heat' ? 'flame' : 'loop') +
             '<span class="bar"><i style="width:' + value + '%"></i></span><span>' + value + '</span></div>';
     };
 
@@ -18,7 +18,7 @@
     var ticks = byHeat.map(function (p, i) {
         var rise = Math.round(p.heat * 3.2 - i * 11);
         return i % 3 === 2
-            ? '<span class="tick"><span class="cool">' + icon('frost') + '</span><b>' + esc(p.name) + '</b> ' + Math.round(p.frost / 7) + ' weeks trending</span>'
+            ? '<span class="tick"><span class="cool">' + icon('loop') + '</span><b>' + esc(p.name) + '</b> ' + Math.round(p.frost / 7) + ' weeks trending</span>'
             : '<span class="tick"><span class="up">' + icon('flame') + '</span><b>' + esc(p.name) + '</b> <span class="up">+' + rise + '%</span> on ' + D.platforms[p.platform].name + '</span>';
     }).join('');
     $('#ticker').innerHTML = ticks + ticks;     // doubled so the loop is seamless
@@ -26,6 +26,21 @@
     /* ── Cover product and trend index ── */
     var lead = P.filter(function (p) { return p.id === 'glaze-lip-oil'; })[0] || byHeat[0];
     $('#coverArt').innerHTML = hntArt(lead.art, lead.hue);
+    /* on phones the product sits in the page flow, so the portal ring and the price sticker are placed around it */
+    var phone = window.matchMedia('(max-width: 640px)');
+    function placePortal() {
+        var cover = $('#cover'), art = $('#coverArt'), ring = cover.querySelector('.portal-ring'), core = cover.querySelector('.portal-core'), tag = cover.querySelector('.price-sticker');
+        [ring, core, tag].forEach(function (el) { if (el) el.removeAttribute('style'); });
+        if (!phone.matches) return;
+        var c = cover.getBoundingClientRect(), r = art.getBoundingClientRect();
+        var cx = r.left - c.left + r.width / 2, cy = r.top - c.top + r.height / 2;
+        function put(el, size) { if (!el) return; el.style.cssText = 'right:auto;bottom:auto;width:' + size + 'px;left:' + (cx - size / 2) + 'px;top:' + (cy - size / 2) + 'px'; }
+        put(ring, r.width * 1.2); put(core, r.width * 1.08);
+        if (tag) tag.style.cssText = 'top:' + (r.bottom - c.top - tag.offsetHeight * 1.12) + 'px';
+    }
+    placePortal();
+    window.addEventListener('resize', placePortal);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(placePortal);
     $('#heatIndex').innerHTML = byHeat.slice(0, 5).map(function (p, i) {
         return '<li class="hi-item" data-id="' + p.id + '">' +
             '<span class="hi-rank">' + (i + 1) + '</span>' +
@@ -128,7 +143,7 @@
         '</article>';
     }).join('');
 
-    /* ── Still cool and resell boards ── */
+    /* ── On repeat and resell boards ── */
     $('#coolRows').innerHTML = byFrost.slice(0, 5).map(function (p) {
         return '<div class="row"><span class="row-thumb">' + hntArt(p.art, p.hue) + '</span>' +
             '<div><div class="row-name">' + esc(p.name) + '</div>' + meter('frost', p.frost) + '</div>' +

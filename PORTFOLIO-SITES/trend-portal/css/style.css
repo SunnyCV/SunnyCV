@@ -30,7 +30,7 @@
     --chrome: linear-gradient(180deg, #ffffff 0%, #dfe4ea 18%, #9aa3ad 46%, #f4f6f8 52%, #6f7883 70%, #cfd5dc 88%, #ffffff 100%);
     --chrome-flat: linear-gradient(135deg, #ffffff, #d6dbe1 30%, #f5f7f9 50%, #aeb6bf 75%, #e8ecf0);
 
-    --display: 'Unbounded', 'Arial Black', system-ui, sans-serif;
+    --display: 'Audiowide', 'Arial Black', system-ui, sans-serif;   /* rounded techno, matched to the wordmark */
     --serif:   'Instrument Serif', Georgia, serif;
     --sans:    'Space Grotesk', system-ui, -apple-system, sans-serif;
     --mono:    'Space Mono', ui-monospace, Menlo, monospace;
@@ -42,6 +42,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body {
+    font-synthesis: none;   /* Audiowide has one weight: never fake a bold */
     margin: 0;
     background:
         radial-gradient(1200px 600px at 85% -10%, rgba(41,227,255,0.10), transparent 60%),
@@ -184,7 +185,7 @@ button { font: inherit; color: inherit; }
     border-bottom: 1px solid var(--line);
 }
 .head-row { display: flex; align-items: center; gap: 28px; height: 70px; }
-.head-row .wm { font-size: 24px; }
+.head-row .wm { font-size: 30px; }
 .nav { display: flex; gap: 4px; margin-left: 8px; }
 .nav a {
     position: relative;
@@ -300,7 +301,7 @@ button { font: inherit; color: inherit; }
     color: var(--ink-2);
 }
 .cover-top b { color: var(--ink); }
-.cover .wm { position: relative; z-index: 4; display: flex; font-size: 10.2cqw; margin: 22px 0 0; }
+.cover .wm { position: relative; z-index: 4; display: flex; font-size: 13cqw; margin: 22px 0 0; }
 .cover-art {
     position: absolute; z-index: 2;
     right: -10px; bottom: 30px;
@@ -689,7 +690,7 @@ button { font: inherit; color: inherit; }
 .signup input:focus { border-color: var(--ice); box-shadow: 0 0 0 3px rgba(41,227,255,0.25); }
 .site-foot { padding: 40px 0 50px; color: var(--ink-2); font-size: 13px; }
 .foot-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
-.foot-row .wm { font-size: 22px; }
+.foot-row .wm { font-size: 26px; }
 .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
 .foot-links a { text-decoration: none; }
 .foot-links a:hover { color: var(--ink); }
@@ -717,13 +718,12 @@ button { font: inherit; color: inherit; }
 @media (max-width: 640px) {
     .wrap { width: calc(100% - 28px); }
     .head-row { height: 62px; gap: 12px; }
-    .head-row .wm { font-size: 19px; }
+    .head-row .wm { font-size: 24px; }
     .nav.open { top: 62px; }
     .cover { min-height: 0; padding: 20px 20px 70px; border-radius: 20px; }
     .cover-top span + span { display: none; }
     /* the wordmark stacks like a magazine masthead */
-    .cover .wm { flex-direction: column; align-items: flex-start; gap: 0; font-size: 19cqw; margin-top: 14px; }
-    .cover .wm .portal { margin: -0.02em 0 0 0.02em; }
+    .cover .wm { font-size: 15.5cqw; margin-top: 14px; }
     .cover-art { position: relative; right: auto; bottom: auto; width: 74%; margin: -6px auto -10px; order: 0; }
     /* the portal rings sit around the product, which is in the page flow on phones */
     .cover .portal-ring { width: 80cqw; right: auto; bottom: auto; left: calc(10cqw + 20px); top: calc(36.7cqw + 28px); }
@@ -754,4 +754,10 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .reveal { opacity: 1; transform: none; }
+}
+
+/* ── The wordmark (SVG) ───────────────────────────────────── */
+.wm-svg {
+    display: block; height: 1.15em; width: auto; max-width: 100%; overflow: visible;
+    filter: drop-shadow(0 0.03em 0 rgba(20,23,28,0.35)) drop-shadow(-0.06em 0 0.12em rgba(255,106,61,0.55)) drop-shadow(0.06em 0 0.14em rgba(41,227,255,0.55));
 }
