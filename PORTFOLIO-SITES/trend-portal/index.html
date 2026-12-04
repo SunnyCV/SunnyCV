@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261205">
+<link rel="stylesheet" href="css/style.css?v=20261206">
 </head>
 <body>
 
@@ -23,20 +23,24 @@
             <feDisplacementMap in="SourceGraphic" scale="7"/>
         </filter>
     </defs>
-    <!-- the TREND Portal wordmark: thick rounded monoline letters with a black rim and a chrome core, PORTAL in a black pill -->
-    <linearGradient id="wmChrome" x1="0" y1="-15" x2="0" y2="115" gradientUnits="userSpaceOnUse">
+    <!-- the TREND Portal wordmark: wide rounded outlined sport letters (chrome outline, dark channel, white stitching), PORTAL in a stitched black pill -->
+    <linearGradient id="wmChrome" x1="0" y1="-21" x2="0" y2="121" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#ffffff"/><stop offset=".22" stop-color="#dfe4ea"/><stop offset=".47" stop-color="#9aa3ad"/>
         <stop offset=".53" stop-color="#f4f6f8"/><stop offset=".74" stop-color="#6f7883"/><stop offset="1" stop-color="#e8ecf0"/>
     </linearGradient>
     <linearGradient id="wmPill" x1="0" y1="22" x2="0" y2="78" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#2a2f37"/><stop offset="1" stop-color="#0b0d10"/>
     </linearGradient>
-    <symbol id="wordmark" viewBox="-18 -18 760 136">
-        <path d="M0,0 H64 M32,0 V100 M104,100 V0 H134 A25,25 0 0 1 134,50 H104 M128,50 Q158,54 160,100 M246,0 H214 Q200,0 200,14 V86 Q200,100 214,100 H246 M200,50 H238 M286,100 V0 L336,100 V0 M376,0 H398 Q432,0 432,50 Q432,100 398,100 H376 Z" fill="none" stroke="#14171c" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M0,0 H64 M32,0 V100 M104,100 V0 H134 A25,25 0 0 1 134,50 H104 M128,50 Q158,54 160,100 M246,0 H214 Q200,0 200,14 V86 Q200,100 214,100 H246 M200,50 H238 M286,100 V0 L336,100 V0 M376,0 H398 Q432,0 432,50 Q432,100 398,100 H376 Z" fill="none" stroke="url(#wmChrome)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-        <rect x="470" y="20" width="254" height="60" rx="30" fill="url(#wmPill)" stroke="#14171c" stroke-width="4"/>
-        <rect x="476" y="26" width="242" height="48" rx="24" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
-        <text x="597" y="62" text-anchor="middle" font-family="Audiowide, 'Arial Black', sans-serif" font-size="32" letter-spacing="5" fill="url(#wmChrome)">PORTAL</text>
+    <symbol id="wordmark" viewBox="-26 -26 956 152">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M0,0 H100 M50,0 V100 M140,100 V18 Q140,0 158,0 H208 Q230,0 230,22 V30 Q230,52 208,52 H140 M196,52 L230,100 M350,0 H288 Q270,0 270,18 V82 Q270,100 288,100 H350 M270,50 H334 M390,100 V0 L480,100 V0 M520,0 H588 Q610,0 610,22 V78 Q610,100 588,100 H520 Z" stroke="#14171c" stroke-width="42"/>
+            <path d="M0,0 H100 M50,0 V100 M140,100 V18 Q140,0 158,0 H208 Q230,0 230,22 V30 Q230,52 208,52 H140 M196,52 L230,100 M350,0 H288 Q270,0 270,18 V82 Q270,100 288,100 H350 M270,50 H334 M390,100 V0 L480,100 V0 M520,0 H588 Q610,0 610,22 V78 Q610,100 588,100 H520 Z" stroke="url(#wmChrome)" stroke-width="30"/>
+            <path d="M0,0 H100 M50,0 V100 M140,100 V18 Q140,0 158,0 H208 Q230,0 230,22 V30 Q230,52 208,52 H140 M196,52 L230,100 M350,0 H288 Q270,0 270,18 V82 Q270,100 288,100 H350 M270,50 H334 M390,100 V0 L480,100 V0 M520,0 H588 Q610,0 610,22 V78 Q610,100 588,100 H520 Z" stroke="#14171c" stroke-width="13"/>
+            <path d="M0,0 H100 M50,0 V100 M140,100 V18 Q140,0 158,0 H208 Q230,0 230,22 V30 Q230,52 208,52 H140 M196,52 L230,100 M350,0 H288 Q270,0 270,18 V82 Q270,100 288,100 H350 M270,50 H334 M390,100 V0 L480,100 V0 M520,0 H588 Q610,0 610,22 V78 Q610,100 588,100 H520 Z" stroke="#f4f6f8" stroke-width="2.4" stroke-dasharray="6 5" stroke-linecap="butt" opacity=".9"/>
+        </g>
+        <rect x="652" y="20" width="268" height="60" rx="30" fill="url(#wmPill)" stroke="#14171c" stroke-width="4"/>
+        <rect x="658" y="26" width="256" height="48" rx="24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-dasharray="6 5"/>
+        <text x="786" y="62" text-anchor="middle" font-family="Audiowide, 'Arial Black', sans-serif" font-size="32" letter-spacing="5" fill="url(#wmChrome)">PORTAL</text>
     </symbol>
     <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 3.5l3 3-3 3M20 6.5H8.5A4.5 4.5 0 0 0 4 11v.5M7 20.5l-3-3 3-3M4 17.5h11.5A4.5 4.5 0 0 0 20 13v-.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M2.5 17.5 9 11l4 4 8-8.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 6.2h6.3v6.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -57,7 +61,7 @@
 <!-- Header -->
 <header class="site-head">
     <div class="wrap head-row">
-        <a class="wm" href="index.html" aria-label="TREND Portal, home"><svg class="wm-svg" viewBox="-18 -18 760 136" role="img" aria-label="TREND Portal"><use href="#wordmark"/></svg></a>
+        <a class="wm" href="index.html" aria-label="TREND Portal, home"><svg class="wm-svg" viewBox="-26 -26 956 152" role="img" aria-label="TREND Portal"><use href="#wordmark"/></svg></a>
         <nav class="nav" id="nav" aria-label="Main">
             <a class="hot-link" href="#hot">Hot now</a>
             <a class="cool-link" href="#cool">On repeat</a>
@@ -83,7 +87,7 @@
                 <span><b>Issue 01</b> · Week of Nov 16</span>
                 <span>Updated daily · Free</span>
             </div>
-            <h1 class="wm"><svg class="wm-svg" viewBox="-18 -18 760 136" role="img" aria-label="TREND Portal"><use href="#wordmark"/></svg></h1>
+            <h1 class="wm"><svg class="wm-svg" viewBox="-26 -26 956 152" role="img" aria-label="TREND Portal"><use href="#wordmark"/></svg></h1>
             <i class="portal-core" aria-hidden="true"></i><i class="portal-ring" aria-hidden="true"></i>
             <div class="cover-art" id="coverArt"></div>
 
@@ -206,15 +210,15 @@
 <footer class="site-foot">
     <div class="wrap">
         <div class="foot-row">
-            <a class="wm" href="index.html"><svg class="wm-svg" viewBox="-18 -18 760 136" role="img" aria-label="TREND Portal"><use href="#wordmark"/></svg></a>
+            <a class="wm" href="index.html"><svg class="wm-svg" viewBox="-26 -26 956 152" role="img" aria-label="TREND Portal"><use href="#wordmark"/></svg></a>
             <div class="foot-links"><a href="#hot">Hot now</a><a href="#cool">On repeat</a><a href="#dupes">Dupes</a><a href="#resell">Resell</a><a href="brand.html">Brand</a></div>
         </div>
         <p class="disclosure">TREND Portal may earn a commission when you buy through links on this site. Dupes are similar products sold under their own brands; we never list counterfeits. Prototype: all products, brands and figures shown are samples.</p>
     </div>
 </footer>
 
-<script src="js/data.js?v=20261205"></script>
-<script src="js/art.js?v=20261205"></script>
-<script src="js/app.js?v=20261205"></script>
+<script src="js/data.js?v=20261206"></script>
+<script src="js/art.js?v=20261206"></script>
+<script src="js/app.js?v=20261206"></script>
 </body>
 </html>

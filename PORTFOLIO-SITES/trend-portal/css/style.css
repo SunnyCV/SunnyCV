@@ -185,7 +185,7 @@ button { font: inherit; color: inherit; }
     border-bottom: 1px solid var(--line);
 }
 .head-row { display: flex; align-items: center; gap: 28px; height: 70px; }
-.head-row .wm { font-size: 30px; }
+.head-row .wm { font-size: 27px; }
 .nav { display: flex; gap: 4px; margin-left: 8px; }
 .nav a {
     position: relative;
@@ -301,7 +301,7 @@ button { font: inherit; color: inherit; }
     color: var(--ink-2);
 }
 .cover-top b { color: var(--ink); }
-.cover .wm { position: relative; z-index: 4; display: flex; font-size: 13cqw; margin: 22px 0 0; }
+.cover .wm { position: relative; z-index: 4; display: flex; font-size: 11.2cqw; margin: 22px 0 0; }
 .cover-art {
     position: absolute; z-index: 2;
     right: -10px; bottom: 30px;
@@ -718,12 +718,12 @@ button { font: inherit; color: inherit; }
 @media (max-width: 640px) {
     .wrap { width: calc(100% - 28px); }
     .head-row { height: 62px; gap: 12px; }
-    .head-row .wm { font-size: 24px; }
+    .head-row .wm { font-size: 21px; }
     .nav.open { top: 62px; }
     .cover { min-height: 0; padding: 20px 20px 70px; border-radius: 20px; }
     .cover-top span + span { display: none; }
     /* the wordmark stacks like a magazine masthead */
-    .cover .wm { font-size: 15.5cqw; margin-top: 14px; }
+    .cover .wm { font-size: 12.6cqw; margin-top: 14px; }
     .cover-art { position: relative; right: auto; bottom: auto; width: 74%; margin: -6px auto -10px; order: 0; }
     /* the portal rings sit around the product, which is in the page flow on phones */
     .cover .portal-ring { width: 80cqw; right: auto; bottom: auto; left: calc(10cqw + 20px); top: calc(36.7cqw + 28px); }
