@@ -1,4 +1,4 @@
-/* LuvOS 95: power on, boot, desktop, and the LuvNet Navigator browser */
+/* LuvOS 97: power on, boot, desktop, and the LuvNet Navigator browser */
 (function () {
     'use strict';
 
@@ -87,7 +87,7 @@
             ['Detecting IDE Secondary Master ... <span class="ok">Good Vibes</span>', 260],
             ['', 60],
             ['Loading portfolio drivers ...... <span class="ok">7 websites found</span>', 420],
-            ['Starting LuvOS 95 ...', 520]
+            ['Starting LuvOS 97 ...', 520]
         ];
         for (const [l, ms] of lines) {
             out.innerHTML = out.innerHTML.replace(' class="cur"', '') + '<span class="cur">' + l + '</span>\n';
@@ -134,7 +134,7 @@
 
     /* the desktop's contents: only LuvNet actually opens; everything else has something to say */
     const ITEMS = [
-        { id: 'computer', name: 'My Luv Computer', icon: 'computer', say: ['info', 'System Properties', 'LuvOS 95<br>Processor: Creativity @ 100 MHz<br>Memory: 640K of pure luv<br>Status: running on coffee and good vibes.'] },
+        { id: 'computer', name: 'My Luv Computer', icon: 'computer', say: ['info', 'System Properties', 'LuvOS 97<br>Processor: Creativity @ 100 MHz<br>Memory: 640K of pure luv<br>Status: running on coffee and good vibes.'] },
         { id: 'browser', name: 'LuvNet Navigator', icon: 'browser', go: true },
         { id: 'secret', name: 'Top Secret Designs', icon: 'folderLock', say: ['warn', 'Access Denied', 'These designs are so good they\'re classified.<br>Clearance level required: <b>Hire Charles</b>.'] },
         { id: 'homework', name: 'Homework', icon: 'folder', say: ['info', 'Homework', 'This folder is empty.<br>(Please don\'t tell Hunter College.)'] },
