@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LuvOS 95 · Charles Barrios, Web Design Portfolio</title>
+<meta name="description" content="Boot up LuvOS 95 and browse the websites designed and built by Charles Barrios.">
+<meta name="theme-color" content="#008080">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Pixelify+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/luvos.css?v=20261210">
+</head>
+<body>
+
+<!-- 0 · power button -->
+<section class="screen power" id="power">
+    <button class="power-btn" type="button" aria-label="Power on">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7.1 6.3a7 7 0 1 0 9.8 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <p class="power-hint">Click to power on</p>
+    <button class="skip" type="button" data-skip>Skip intro</button>
+</section>
+
+<!-- 1 · BIOS check -->
+<section class="screen bios" id="bios" hidden>
+    <div class="bios-top"><span class="bios-logo">&#9829;</span> LuvBIOS (C) 1995 Made With Luv Systems, Inc.</div>
+    <pre class="bios-text" id="biosText"></pre>
+    <div class="bios-bottom">Press DEL to enter SETUP &nbsp; · &nbsp; 12/10/95-CB-LUV</div>
+</section>
+
+<!-- 2 · splash -->
+<section class="screen splash" id="splash" hidden>
+    <div class="clouds" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="splash-in">
+        <svg class="heart-logo" viewBox="0 0 13 12" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#ff3b6b" d="M1 1h4v1h1v1h1V2h1V1h4v1h1v4h-1v1h-1v1h-1v1H9v1H8v1H5v-1H4V9H3V8H2V7H1V6H0V2h1z"/>
+            <path fill="#ffd166" d="M2 2h2v1H3v1H2z"/>
+            <path fill="#1d1d1d" opacity=".25" d="M11 3h1v3h-1v1h-1v1H9v1H8v1H7v1H6v-1h1V9h1V8h1V7h1V6h1z"/>
+        </svg>
+        <div class="splash-word">LuvOS<sup>95</sup></div>
+        <div class="splash-sub">Made With Luv Systems</div>
+    </div>
+    <div class="splash-bar" aria-hidden="true"><i></i></div>
+    <p class="splash-note">Starting LuvOS 95...</p>
+</section>
+
+<!-- 3 · desktop -->
+<section class="screen desktop" id="desktop" hidden>
+    <div class="icons" id="icons"></div>
+    <div class="tip" id="tip" aria-hidden="true"><b>Psst!</b> Double-click <u>LuvNet</u> to see my websites</div>
+    <div class="windows" id="windows"></div>
+
+    <div class="start-menu" id="startMenu" hidden>
+        <div class="sm-side"><span>LuvOS<b>95</b></span></div>
+        <ul class="sm-list">
+            <li><button data-act="browser"><span class="sm-ico">&#127760;</span>LuvNet Navigator</button></li>
+            <li><button data-act="about"><span class="sm-ico">&#128100;</span>About Charles</button></li>
+            <li><button data-act="hire"><span class="sm-ico">&#9993;</span>Hire Me</button></li>
+            <li><button data-act="games"><span class="sm-ico">&#127918;</span>Games</button></li>
+            <li class="sm-sep"></li>
+            <li><button data-act="shutdown"><span class="sm-ico">&#9211;</span>Shut Down...</button></li>
+        </ul>
+    </div>
+
+    <footer class="taskbar">
+        <button class="start-btn" id="startBtn" type="button" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 13 12" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ff3b6b" d="M1 1h4v1h1v1h1V2h1V1h4v1h1v4h-1v1h-1v1h-1v1H9v1H8v1H5v-1H4V9H3V8H2V7H1V6H0V2h1z"/></svg>Start
+        </button>
+        <div class="tasks" id="tasks"></div>
+        <div class="tray">
+            <button class="vol" id="volBtn" type="button" aria-label="Mute sounds" title="Sound on">&#128266;</button>
+            <span class="clock" id="clock">12:00 PM</span>
+        </div>
+    </footer>
+</section>
+
+<!-- 4 · shut down -->
+<section class="screen off" id="off" hidden>
+    <p>It's now safe to turn off<br>your computer.</p>
+    <button class="off-again" type="button">Click to restart</button>
+</section>
+
+<script src="js/sites.js?v=20261210"></script>
+<script src="js/luvos.js?v=20261210"></script>
+</body>
+</html>
