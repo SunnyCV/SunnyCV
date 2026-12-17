@@ -6,7 +6,7 @@
     const body = document.body;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-:./'&";
+    const CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-:./',&";
     const LINES = {
         '1': '#EE352E', '2': '#EE352E', '3': '#EE352E', '4': '#00933C', '5': '#00933C', '6': '#00933C', '7': '#B933AD',
         'A': '#0039A6', 'C': '#0039A6', 'E': '#0039A6', 'B': '#FF6319', 'D': '#FF6319', 'F': '#FF6319', 'M': '#FF6319',
@@ -17,7 +17,7 @@
 
     /* ── layouts: the wide board, and a taller two-line board for phones ── */
     const WIDE = {
-        cols: 48, trains: 8, twoLine: false,
+        cols: 48, trains: 8, minT: 6, maxT: 12, twoLine: false,
         head: [{ r: 0, text: 'LIVE MTA SUBWAY UPDATER', align: 'c' }],
         station: { r: 2, c: 0, len: 22 }, clock: { r: 2, c: 40, len: 8 },
         headRow: 3, first: 4,
@@ -25,7 +25,7 @@
         labels: [['LINE', 0], ['DESTINATION', 2], ['TYPE', 21], ['DUE', 29], ['STATUS', 36]]
     };
     const TALL = {
-        cols: 18, trains: 5, twoLine: true,
+        cols: 18, trains: 5, minT: 5, maxT: 8, twoLine: true,
         head: [{ r: 0, text: 'LIVE MTA SUBWAY', align: 'c' }, { r: 1, text: 'UPDATER', align: 'c' }],
         station: { r: 3, c: 0, len: 18 }, clock: null,
         headRow: null, first: 5,
@@ -81,6 +81,7 @@
     /* ── build the board for the current screen ── */
     function build() {
         L = innerWidth < 760 ? TALL : WIDE;
+        L.trains = fitTrains();
         rowsN = L.first + L.trains * (L.twoLine ? 2 : 1);
         board.innerHTML = ''; grid = [];
         board.style.setProperty('--cols', L.cols);
@@ -100,11 +101,19 @@
         }
         size();
     }
+    // fill the screen: the tile size comes from the width, and taller screens get more train rows
+    const ROW_H = 1.52, COL_W = 1.08, PAD_W = 1.9, PAD_H = 2.2;
+    const availW = () => innerWidth - 20, availH = () => innerHeight - 46;
+    function fitTrains() {
+        const lay = innerWidth < 760 ? TALL : WIDE, per = lay.twoLine ? 2 : 1;
+        const tile = availW() / (lay.cols * COL_W + PAD_W);
+        const rows = Math.floor((availH() / tile - PAD_H) / ROW_H) - lay.first;
+        return Math.max(lay.minT, Math.min(lay.maxT, Math.floor(rows / per)));
+    }
     function size() {
-        const rowH = 1.52, colW = 1.08;
-        const byW = (innerWidth - 28) / (L.cols * colW + 1.9);
-        const byH = (innerHeight - 90) / (rowsN * rowH + 2.2);
-        document.documentElement.style.setProperty('--tile', Math.max(9, Math.min(byW, byH, 34)).toFixed(2) + 'px');
+        const byW = availW() / (L.cols * COL_W + PAD_W);
+        const byH = availH() / (rowsN * ROW_H + PAD_H);
+        document.documentElement.style.setProperty('--tile', Math.max(9, Math.min(byW, byH, 46)).toFixed(2) + 'px');
     }
 
     // write text into a row segment
@@ -128,7 +137,7 @@
     }
 
     /* ── sample trains for Times Sq–42 St (the live MTA feed replaces this next) ── */
-    const STATION = 'TIMES SQ-42 ST';
+    const STATION = 'NEW YORK, NY';
     const ROUTES = [
         ['1', 'VAN CORTLANDT PK', 'L'], ['1', 'SOUTH FERRY', 'L'], ['2', 'WAKEFIELD-241 ST', 'X'], ['2', 'FLATBUSH AV', 'X'],
         ['3', 'HARLEM-148 ST', 'X'], ['3', 'NEW LOTS AV', 'X'], ['7', 'FLUSHING-MAIN ST', 'L'], ['7', '34 ST-HUDSON YDS', 'L'],
@@ -145,12 +154,16 @@
     function seed() {
         trains = [];
         let m = 0;
-        for (let i = 0; i < 8; i++) { const t = newTrain(m); m = t.due; trains.push(t); }
+        for (let i = 0; i < 16; i++) { const t = newTrain(m); m = t.due; trains.push(t); }
     }
     const dueText = d => d <= 0 ? 'NOW' : d + ' MIN';
+    // trains with problems go to the top: delays, then planned work, then good service, each by arrival time
+    const RANK = { delay: 0, work: 1, good: 2 };
+    const order = () => trains.slice().sort((a, b) => RANK[a.status] - RANK[b.status] || a.due - b.due);
+    let shown = [];
 
     function drawTrain(i, opts = {}) {
-        const tr = trains[i]; if (!tr) return;
+        const tr = shown[i]; if (!tr) return;
         const f = L.fields, short = L.twoLine;
         const r = L.first + i * (short ? 2 : 1), r2 = short ? r + 1 : r;
         writeBullet(r, tr.line, opts);
@@ -181,7 +194,8 @@
         Sound.room();
         await wait(500);
         drawStation({ spread: 500 });
-        for (let i = 0; i < L.trains; i++) drawTrain(i, { delay: 300 + i * 260, spread: 520 });
+        shown = order();
+        for (let i = 0; i < L.trains; i++) drawTrain(i, { delay: 300 + i * 220, spread: 520 });
         live = true;
         setTimeout(tickLoop, 7000);
     }
@@ -191,18 +205,11 @@
     function tickLoop() {
         if (!live) return;
         trains.forEach(t => t.due--);
-        if (trains[0].due < 0) {
-            trains.shift();
-            const last = trains[trains.length - 1];
-            trains.push(newTrain(last ? last.due : 0));
-            for (let i = 0; i < L.trains; i++) drawTrain(i, { delay: i * 120, spread: 300 });
-        } else {
-            for (let i = 0; i < L.trains; i++) {
-                const f = L.fields, r = L.first + i * (L.twoLine ? 2 : 1) + (L.twoLine ? 1 : 0);
-                write(r, f.due[0], f.due[1], dueText(trains[i].due), { align: L.twoLine ? 'l' : 'r', delay: i * 90, spread: 120 });
-            }
-        }
-        if (Math.random() < .25) { const i = Math.floor(Math.random() * L.trains); trains[i].status = pickStatus(); drawTrain(i, { spread: 200 }); }
+        trains = trains.filter(t => t.due >= 0);
+        while (trains.length < 16) { const m = Math.max(0, ...trains.map(t => t.due)); trains.push(newTrain(m)); }
+        if (Math.random() < .3) { const t = trains[Math.floor(Math.random() * trains.length)]; t.status = pickStatus(); }
+        shown = order();
+        for (let i = 0; i < L.trains; i++) drawTrain(i, { delay: i * 110, spread: 260 });
         if (L.clock) write(L.clock.r, L.clock.c, L.clock.len, clockText(), { align: 'r', spread: 200 });
         setTimeout(tickLoop, 9000);   // a sped-up minute, so the board is always moving on camera
     }
@@ -265,7 +272,7 @@
         clearTimeout(rT);
         rT = setTimeout(() => {
             const want = innerWidth < 760 ? TALL : WIDE;
-            if (want !== L) { build(); if (body.classList.contains('s2')) { drawHeader({ now: true }); drawStation({ now: true }); for (let i = 0; i < L.trains; i++) drawTrain(i, { now: true }); } }
+            if (want !== L || fitTrains() !== L.trains) { build(); if (body.classList.contains('s2')) { drawHeader({ now: true }); drawStation({ now: true }); shown = order(); for (let i = 0; i < L.trains; i++) drawTrain(i, { now: true }); } }
             else size();
         }, 150);
     });

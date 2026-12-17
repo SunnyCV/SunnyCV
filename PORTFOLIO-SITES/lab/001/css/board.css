@@ -25,7 +25,7 @@ body { transition: background 3.5s var(--ease); }
 body.s2 { background: radial-gradient(120% 90% at 50% 0%, #2a1b12 0%, #120d0b 45%, #060708 100%); }
 
 /* ── the stage ── */
-.stage { position: relative; z-index: 2; height: 100vh; height: 100svh; display: grid; place-items: center; align-content: center; gap: 18px; padding: 24px 14px; }
+.stage { position: relative; z-index: 2; height: 100vh; height: 100svh; display: grid; place-items: center; align-content: center; gap: 10px; padding: 8px 10px; }
 .housing {
     position: relative; padding: calc(var(--tile) * 1.1) calc(var(--tile) * .9) calc(var(--tile) * .9);
     border-radius: 6px;
