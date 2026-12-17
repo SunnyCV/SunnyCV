@@ -20,6 +20,7 @@
         cols: 48, trains: 8, minT: 6, maxT: 12, twoLine: false,
         head: [{ r: 0, text: 'LIVE MTA SUBWAY UPDATER', align: 'c' }],
         station: { r: 2, c: 0, len: 22 }, clock: { r: 2, c: 40, len: 8 },
+        page: { r: 2, c: 25, len: 12 }, pageText: (p, n) => 'PAGE ' + p + ' OF ' + n,
         headRow: 3, first: 4,
         fields: { bullet: 0, dest: [2, 18], type: [21, 7], due: [29, 6], status: [36, 12] },
         labels: [['LINE', 0], ['DESTINATION', 2], ['TYPE', 21], ['DUE', 29], ['STATUS', 36]]
@@ -28,6 +29,7 @@
         cols: 18, trains: 5, minT: 5, maxT: 8, twoLine: true,
         head: [{ r: 0, text: 'LIVE MTA SUBWAY', align: 'c' }, { r: 1, text: 'UPDATER', align: 'c' }],
         station: { r: 3, c: 0, len: 18 }, clock: null,
+        page: { r: 4, c: 0, len: 18 }, pageText: (p, n) => 'PAGE ' + p + ' OF ' + n,
         headRow: null, first: 5,
         fields: { bullet: 0, dest: [2, 16], due: [2, 6], type: [9, 3], status: [13, 5] }
     };
@@ -136,36 +138,69 @@
         if (opts.now) setNow(t, line); else flipTo(t, line, (opts.delay || 0) + Math.random() * 200);
     }
 
-    /* ── sample trains for Times Sq–42 St (the live MTA feed replaces this next) ── */
+    /* ── sample data: one row per subway line, citywide (the live MTA feed replaces this next) ── */
     const STATION = 'NEW YORK, NY';
+    // listed in line order: numbers first, then letters
     const ROUTES = [
-        ['1', 'VAN CORTLANDT PK', 'L'], ['1', 'SOUTH FERRY', 'L'], ['2', 'WAKEFIELD-241 ST', 'X'], ['2', 'FLATBUSH AV', 'X'],
-        ['3', 'HARLEM-148 ST', 'X'], ['3', 'NEW LOTS AV', 'X'], ['7', 'FLUSHING-MAIN ST', 'L'], ['7', '34 ST-HUDSON YDS', 'L'],
-        ['N', 'ASTORIA-DITMARS', 'X'], ['Q', 'CONEY ISLAND', 'X'], ['R', 'FOREST HILLS', 'L'], ['W', 'WHITEHALL ST', 'L'], ['S', 'GRAND CENTRAL', 'S']
+        ['1', ['VAN CORTLANDT PK', 'SOUTH FERRY'], 'L'],
+        ['2', ['WAKEFIELD-241 ST', 'FLATBUSH AV'], 'X'],
+        ['3', ['HARLEM-148 ST', 'NEW LOTS AV'], 'X'],
+        ['4', ['WOODLAWN', 'CROWN HTS-UTICA'], 'X'],
+        ['5', ['EASTCHESTER-DYRE', 'FLATBUSH AV'], 'X'],
+        ['6', ['PELHAM BAY PARK', 'BROOKLYN BRIDGE'], 'L'],
+        ['7', ['FLUSHING-MAIN ST', '34 ST-HUDSON YDS'], 'L'],
+        ['A', ['INWOOD-207 ST', 'FAR ROCKAWAY'], 'X'],
+        ['B', ['BEDFORD PK BLVD', 'BRIGHTON BEACH'], 'X'],
+        ['C', ['168 ST', 'EUCLID AV'], 'L'],
+        ['D', ['NORWOOD-205 ST', 'CONEY ISLAND'], 'X'],
+        ['E', ['JAMAICA CENTER', 'WORLD TRADE CTR'], 'L'],
+        ['F', ['JAMAICA-179 ST', 'CONEY ISLAND'], 'L'],
+        ['G', ['COURT SQ', 'CHURCH AV'], 'L'],
+        ['J', ['JAMAICA CENTER', 'BROAD ST'], 'L'],
+        ['L', ['8 AV', 'CANARSIE'], 'L'],
+        ['M', ['FOREST HILLS', 'MIDDLE VILLAGE'], 'L'],
+        ['N', ['ASTORIA-DITMARS', 'CONEY ISLAND'], 'X'],
+        ['Q', ['96 ST', 'CONEY ISLAND'], 'X'],
+        ['R', ['FOREST HILLS', 'BAY RIDGE-95 ST'], 'L'],
+        ['S', ['GRAND CENTRAL', 'TIMES SQ'], 'S'],
+        ['W', ['ASTORIA-DITMARS', 'WHITEHALL ST'], 'L'],
+        ['Z', ['JAMAICA CENTER', 'BROAD ST'], 'X']
     ];
     const pickStatus = () => { const r = Math.random(); return r < .74 ? 'good' : r < .88 ? 'work' : 'delay'; };
     const STATUS = { good: ['GOOD SERVICE', 'GOOD'], delay: ['DELAYS', 'DELAY'], work: ['PLANNED WORK', 'WORK'] };
     const TYPE = { L: ['LOCAL', 'LCL'], X: ['EXPRESS', 'EXP'], S: ['SHUTTLE', 'SHT'] };
+    const rnd = n => Math.floor(Math.random() * n);
     let trains = [];
-    function newTrain(after = 0) {
-        const [line, dest, type] = ROUTES[Math.floor(Math.random() * ROUTES.length)];
-        return { line, dest, type, due: after + 1 + Math.floor(Math.random() * 5), status: pickStatus() };
-    }
     function seed() {
-        trains = [];
-        let m = 0;
-        for (let i = 0; i < 16; i++) { const t = newTrain(m); m = t.due; trains.push(t); }
+        trains = ROUTES.map(([line, dests, type], idx) => {
+            const dir = rnd(2);
+            return { idx, line, dests, dir, dest: dests[dir], type, due: rnd(12), status: pickStatus() };
+        });
     }
     const dueText = d => d <= 0 ? 'NOW' : d + ' MIN';
-    // trains with problems go to the top: delays, then planned work, then good service, each by arrival time
+    // lines with problems go to the top (delays, then planned work, then good service); each group stays in line order
     const RANK = { delay: 0, work: 1, good: 2 };
-    const order = () => trains.slice().sort((a, b) => RANK[a.status] - RANK[b.status] || a.due - b.due);
-    let shown = [];
+    const order = () => trains.slice().sort((a, b) => RANK[a.status] - RANK[b.status] || a.idx - b.idx);
+    let sorted = [], page = 0;
+    const pages = () => Math.max(1, Math.ceil(sorted.length / L.trains));
+    const shownAt = i => sorted[page * L.trains + i];
 
+    function drawPage(opts = {}) {
+        if (!L.page) return;
+        write(L.page.r, L.page.c, L.page.len, L.pageText(page + 1, pages()), { ...opts, align: 'r' });
+    }
     function drawTrain(i, opts = {}) {
-        const tr = shown[i]; if (!tr) return;
+        const tr = shownAt(i);
         const f = L.fields, short = L.twoLine;
         const r = L.first + i * (short ? 2 : 1), r2 = short ? r + 1 : r;
+        if (!tr) {   // last page can be short: clear the leftover rows
+            writeBullet(r, ' ', opts);
+            write(r, f.dest[0], f.dest[1], '', opts);
+            write(r2, f.type[0], f.type[1], '', opts);
+            write(r2, f.due[0], f.due[1], '', opts);
+            write(r2, f.status[0], f.status[1], '', opts);
+            return;
+        }
         writeBullet(r, tr.line, opts);
         write(r, f.dest[0], f.dest[1], tr.dest, opts);
         write(r2, f.type[0], f.type[1], TYPE[tr.type][short ? 1 : 0], opts);
@@ -194,21 +229,28 @@
         Sound.room();
         await wait(500);
         drawStation({ spread: 500 });
-        shown = order();
+        sorted = order(); page = 0;
+        drawPage({ spread: 400 });
         for (let i = 0; i < L.trains; i++) drawTrain(i, { delay: 300 + i * 220, spread: 520 });
         live = true;
         setTimeout(tickLoop, 7000);
     }
     const wait = ms => new Promise(r => setTimeout(r, ms));
 
-    // the board keeps living: trains count down, departures roll off, new ones shuffle in
+    // the board keeps living: arrivals count down, the next train rolls in, statuses change, and it pages through every line
     function tickLoop() {
         if (!live) return;
-        trains.forEach(t => t.due--);
-        trains = trains.filter(t => t.due >= 0);
-        while (trains.length < 16) { const m = Math.max(0, ...trains.map(t => t.due)); trains.push(newTrain(m)); }
-        if (Math.random() < .3) { const t = trains[Math.floor(Math.random() * trains.length)]; t.status = pickStatus(); }
-        shown = order();
+        trains.forEach(t => {
+            t.due--;
+            if (t.due < 0) {   // that train left: show the next one, sometimes heading the other way
+                t.due = 3 + rnd(10);
+                if (Math.random() < .5) { t.dir = 1 - t.dir; t.dest = t.dests[t.dir]; }
+            }
+        });
+        if (Math.random() < .3) trains[rnd(trains.length)].status = pickStatus();
+        sorted = order();
+        page = (page + 1) % pages();
+        drawPage({ spread: 200 });
         for (let i = 0; i < L.trains; i++) drawTrain(i, { delay: i * 110, spread: 260 });
         if (L.clock) write(L.clock.r, L.clock.c, L.clock.len, clockText(), { align: 'r', spread: 200 });
         setTimeout(tickLoop, 9000);   // a sped-up minute, so the board is always moving on camera
@@ -272,7 +314,7 @@
         clearTimeout(rT);
         rT = setTimeout(() => {
             const want = innerWidth < 760 ? TALL : WIDE;
-            if (want !== L || fitTrains() !== L.trains) { build(); if (body.classList.contains('s2')) { drawHeader({ now: true }); drawStation({ now: true }); shown = order(); for (let i = 0; i < L.trains; i++) drawTrain(i, { now: true }); } }
+            if (want !== L || fitTrains() !== L.trains) { build(); if (body.classList.contains('s2')) { drawHeader({ now: true }); drawStation({ now: true }); sorted = order(); page = Math.min(page, pages() - 1); drawPage({ now: true }); for (let i = 0; i < L.trains; i++) drawTrain(i, { now: true }); } }
             else size();
         }, 150);
     });
