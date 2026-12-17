@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<link rel="stylesheet" type="text/css" href="PortfolioGallery.css">
+<link rel="stylesheet" type="text/css" href="PortfolioNav.css?v=20261113">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<title>About | Charles Barrios</title>
+<style>
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+    --paper: #f4efe3;
+    --ink: #1f1b17;
+    --ink-soft: #5d554b;
+    --accent: #a8361c;                 /* a vermilion pigment */
+    --rule: rgba(31,27,23,0.22);
+    --display: 'Cormorant Garamond', 'Cormorant', Garamond, Georgia, serif;
+    --text: 'EB Garamond', Garamond, Georgia, serif;
+}
+
+html, body {
+    height: 100%;
+    overflow: hidden;
+}
+body { background: var(--paper) !important; color: var(--ink); padding-bottom: 0 !important; }
+
+/* ── The painting: the video is hidden and repainted live in watercolour on #paint ── */
+.bg-video {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -3;
+    opacity: 0;
+    pointer-events: none;
+}
+/* without the live filter, show the video itself as a pale tinted wash */
+body.no-paint .bg-video { opacity: 0.3; filter: sepia(0.5) contrast(1.1); z-index: -2; }
+#paint {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -2;
+    pointer-events: none;
+}
+
+/* the old bar is replaced by PortfolioNav; keep its pieces out of the way */
+nav:not(.panel-nav) { position: fixed; top: 0; left: 0; }
+.mobile-header { background-color: rgba(244,239,227,0.9) !important; border-bottom: 1px solid var(--rule) !important; }
+
+/* ── Panel container ── */
+.panels {
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.panels::-webkit-scrollbar { display: none; }
+
+/* ── Individual panel: one column of text, set to the right ── */
+.panel {
+    height: 100vh;
+    height: 100dvh;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 84px clamp(54px, 5.5vw, 104px) 72px 40px;
+    position: relative;
+}
+.col {
+    width: min(44vw, 540px);
+    text-align: left;
+}
+
+/* ── Panel label ── */
+.panel-label {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: var(--display);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 26px;
+}
+.panel-label::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
+
+/* ── Panel 1 — Opening ── */
+/* On desktop the name sits at the head of the first panel instead of in the top bar */
+/* the PNG has empty margins, so it is drawn a little wider to make the lettering itself span the column */
+.hero-logo { display: block; margin: 0 0 26px; }
+.hero-logo img { display: block; width: 105.69%; max-width: none; margin-left: -2.82%; height: auto; }
+@media (min-width: 769px) { #pfLogo { display: none !important; } }
+.hero-quote {
+    font-family: var(--display);
+    font-style: italic;
+    font-weight: 500;
+    font-size: clamp(28px, 3.1vw, 44px);
+    line-height: 1.22;
+    color: var(--ink);
+    margin-bottom: 30px;
+    text-wrap: balance;
+}
+.hero-sub {
+    font-family: var(--display);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    line-height: 1.7;
+    margin-bottom: 26px;
+}
+.hero-sub span { display: block; }
+.hero-email, .hero-brand {
+    font-family: var(--text);
+    font-size: 18px;
+    color: var(--ink);
+    text-decoration: none;
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 2px;
+    transition: color 0.25s, border-color 0.25s;
+    display: inline-block;
+}
+.hero-email:hover, .hero-brand:hover { color: var(--accent); border-color: var(--accent); }
+.hero-brand { display: table; margin-top: 12px; font-style: italic; }
+
+/* ── Panel 2 — Capabilities ── */
+.cap-intro {
+    font-family: var(--text);
+    font-size: clamp(17px, 1.35vw, 19px);
+    color: var(--ink);
+    line-height: 1.6;
+    margin-bottom: 28px;
+}
+.cap-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 30px;
+}
+.cap-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-top: 1px solid var(--rule);
+    padding-top: 10px;
+}
+.cap-name {
+    font-family: var(--display);
+    font-size: 19px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--accent);
+    line-height: 1.2;
+}
+.cap-detail {
+    font-family: var(--text);
+    font-size: 16.5px;
+    color: var(--ink);
+    line-height: 1.42;
+}
+
+/* ── Panels 3 and 4 — Work and sites ── */
+.work-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.work-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-top: 1px solid var(--rule);
+    padding-top: 12px;
+}
+.work-name {
+    font-family: var(--display);
+    font-size: 23px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--accent);
+    line-height: 1.15;
+}
+a.work-name { text-decoration: none; transition: color 0.25s; align-self: flex-start; }
+a.work-name::after { content: ' \2197'; font-family: Arial, sans-serif; font-style: normal; font-size: 14px; }
+a.work-name:hover { color: var(--ink); }
+.work-detail {
+    font-family: var(--text);
+    font-size: clamp(17px, 1.3vw, 18.5px);
+    color: var(--ink);
+    line-height: 1.5;
+}
+
+/* ── Panel 5 — Education ── */
+.edu-school, .hire-head {
+    font-family: var(--display);
+    font-size: clamp(30px, 3.2vw, 44px);
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.12;
+}
+.edu-degree {
+    font-family: var(--display);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 10px 0 22px;
+}
+.edu-note, .hire-note {
+    font-family: var(--text);
+    font-size: clamp(17px, 1.35vw, 19px);
+    color: var(--ink);
+    line-height: 1.6;
+}
+.edu-note { font-style: italic; }
+.edu-grid { margin-top: 24px; }
+.edu-close { font-family: var(--text); font-size: 16.5px; line-height: 1.5; color: var(--ink-soft); margin-top: 22px; }
+
+/* ── Panel 6 — Work with me ── */
+.hire-note { margin: 14px 0 22px; }
+.hire-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    margin-top: 30px;
+}
+.hire-label {
+    width: 100%;
+    font-family: var(--display);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+.hire-link {
+    font-family: var(--display);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    padding: 9px 20px;
+    transition: color 0.2s, background 0.2s;
+}
+.hire-link:hover { background: var(--ink); color: var(--paper); }
+
+/* ── Panel navigation dots ── */
+.panel-nav {
+    position: fixed;
+    right: 30px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 100;
+}
+.panel-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(31,27,23,0.25);
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+.panel-dot.active {
+    background: var(--accent);
+    transform: scale(1.5);
+}
+
+/* ── Panel arrows, under the text column ── */
+.panel-arrow {
+    position: fixed;
+    right: clamp(54px, 5.5vw, 104px);
+    bottom: 26px;
+    z-index: 100;
+    background: rgba(244,239,227,0.7);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s, color 0.2s, background 0.2s, opacity 0.2s;
+    font-family: Arial, sans-serif;
+    line-height: 1;
+}
+.panel-arrow:hover { border-color: var(--accent); color: var(--paper); background: var(--accent); }
+.panel-arrow.up { margin-right: 48px; }
+.panel-arrow.hidden { opacity: 0; pointer-events: none; }
+
+/* ── Phones: the painting becomes a pale wash and the text takes the full width ── */
+@media (max-width: 768px) {
+    .panel { padding: 70px 34px 76px 22px; justify-content: flex-start; align-items: stretch; }
+    .col { width: auto; }
+    .hero-logo { display: none; }
+    .panel-label { font-size: 13px; margin-bottom: 14px; }
+    .hero-quote { font-size: 27px; margin-top: 6vh; }
+    .hero-sub { font-size: 14px; letter-spacing: 2px; }
+    .cap-intro { font-size: 15.5px; line-height: 1.45; margin-bottom: 14px; }
+    .cap-grid { gap: 10px 16px; }
+    .cap-item { padding-top: 6px; gap: 2px; }
+    .cap-name { font-size: 16px; }
+    .cap-detail { font-size: 13.5px; line-height: 1.35; }
+    .work-list { gap: 11px; }
+    .work-item { padding-top: 8px; gap: 2px; }
+    .work-name { font-size: 19px; }
+    .work-detail { font-size: 15px; line-height: 1.4; }
+    .edu-school, .hire-head { margin-top: 2vh; }
+    .edu-degree { margin: 6px 0 12px; font-size: 13px; }
+    .edu-note { font-size: 15.5px; line-height: 1.45; }
+    .edu-grid { margin-top: 14px; }
+    .edu-close { font-size: 14px; margin-top: 12px; line-height: 1.4; }
+    .panel-nav { right: 13px; }
+    .panel-arrow { right: 34px; bottom: 20px; }
+}
+
+</style>
+</head>
+<body>
+
+<!-- Source video for the painting (hidden; #paint shows it in watercolour) -->
+<video class="bg-video" id="bgVideo" autoplay muted loop playsinline>
+    <source src="PORTFOLIO/Videos/info-bg.mp4" type="video/mp4">
+</video>
+<canvas id="paint" aria-hidden="true"></canvas>
+
+<!-- Old header pieces: PortfolioNav replaces them, and reads the logo here to pick its colours -->
+<div class="mobile-header" id="mobileHeader">
+    <button class="mobile-header-hamburger" id="mobileHamburger" aria-label="Menu">&#9776;</button>
+    <a href="Portfolio.html" style="display:contents;"><img class="mobile-header-logo" src="PORTFOLIO/portfolio logo.png" alt="Portfolio"></a>
+    <div class="mobile-header-spacer"></div>
+</div>
+<nav><img src="PORTFOLIO/portfolio logo.png" alt="" style="display:none;"></nav>
+<div class="mobile-nav-overlay" id="mobileNavOverlay"></div>
+<div class="mobile-nav-menu" id="mobileNavMenu"></div>
+
+<!-- Side dots -->
+<nav class="panel-nav" id="panelNav">
+    <div class="panel-dot active" data-index="0"></div>
+    <div class="panel-dot" data-index="1"></div>
+    <div class="panel-dot" data-index="2"></div>
+    <div class="panel-dot" data-index="3"></div>
+    <div class="panel-dot" data-index="4"></div>
+    <div class="panel-dot" data-index="5"></div>
+</nav>
+
+<!-- Arrows -->
+<button class="panel-arrow up hidden" id="arrowUp" aria-label="Previous">&#8593;</button>
+<button class="panel-arrow down" id="arrowDown" aria-label="Next">&#8595;</button>
+
+<!-- ── Panels ── -->
+<div class="panels" id="panelsContainer">
+
+    <!-- Panel 1 — Opening -->
+    <section class="panel">
+        <div class="col">
+            <a class="hero-logo" href="Portfolio.html"><img src="PORTFOLIO/portfolio logo.png" alt="Charles Barrios"></a>
+            <p class="hero-quote">"I create things that look exactly how they're supposed to feel, and I've been doing it long enough to know when something's right."</p>
+            <p class="hero-sub"><span>Web Designer &amp; Developer</span><span>Graphic Designer</span><span>Creative Director</span></p>
+            <a class="hero-email" href="mailto:barrioscharles97@gmail.com">barrioscharles97@gmail.com</a>
+            <a class="hero-brand" href="https://madewith-luv.com" target="_blank" rel="noopener">My clothing website</a>
+        </div>
+    </section>
+
+    <!-- Panel 2 — Capabilities -->
+    <section class="panel">
+        <div class="col">
+            <p class="panel-label">What I Can Do</p>
+            <p class="cap-intro">I design brands and build the websites they live on. I can take a business from nothing, with its logo, identity, website, online store and content, and make it feel alive.</p>
+            <div class="cap-grid">
+                <div class="cap-item">
+                    <span class="cap-name">Web Design &amp; Development</span>
+                    <span class="cap-detail">UI/UX design, responsive custom-coded sites, motion and interactive pages</span>
+                </div>
+                <div class="cap-item">
+                    <span class="cap-name">Stores &amp; Platforms</span>
+                    <span class="cap-detail">WordPress, Shopify, Stripe checkout, PHP and Node.js, hosting, SEO basics</span>
+                </div>
+                <div class="cap-item">
+                    <span class="cap-name">Brand &amp; Identity</span>
+                    <span class="cap-detail">Logos and brand kits, Adobe Creative Suite, Figma, color theory, trend research</span>
+                </div>
+                <div class="cap-item">
+                    <span class="cap-name">Print &amp; Apparel</span>
+                    <span class="cap-detail">Apparel graphics, screen printing, packaging, large-scale printing, production</span>
+                </div>
+                <div class="cap-item">
+                    <span class="cap-name">Photo &amp; Film</span>
+                    <span class="cap-detail">DSLR and product photography, studio lighting, videography, editing</span>
+                </div>
+                <div class="cap-item">
+                    <span class="cap-name">Sound &amp; Content</span>
+                    <span class="cap-detail">Audio mixing, sound design, music production, digital and social content</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Panel 3 — Work -->
+    <section class="panel">
+        <div class="col">
+            <p class="panel-label">Work I'm Proud Of</p>
+            <div class="work-list">
+                <div class="work-item">
+                    <span class="work-name">Balenciaga</span>
+                    <p class="work-detail">I created concept ads and lookbook designs for their 2021 fashion year, completely unsolicited. The brand acknowledged the work directly.</p>
+                </div>
+                <div class="work-item">
+                    <span class="work-name">With Love</span>
+                    <p class="work-detail">Built a fully trademarked clothing brand from scratch. The name, the identity, the online store, every piece of content: all me, from the ground up.</p>
+                </div>
+                <div class="work-item">
+                    <span class="work-name">NYC Streetwear</span>
+                    <p class="work-detail">Designed a full capsule of tees, sweatpants and zip-up hoodies for an established NYC streetwear brand, and limited-edition event tees for another's flagship store. Those designs made it to the final product.</p>
+                </div>
+                <div class="work-item">
+                    <span class="work-name">Multimedia Design</span>
+                    <p class="work-detail">Since 2019 I've worked across music, fashion, retail and digital media: brand identities, packaging, email campaigns, lookbooks and social content, plus photo and video for creators. For one multi-location NYC retailer I became the whole creative department, producing 250+ printed pieces and 500+ product photos a week, and campaigns that ran on billboards and transit across the city.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Panel 4 — Sites -->
+    <section class="panel">
+        <div class="col">
+            <p class="panel-label">Sites I've Built</p>
+            <div class="work-list site-list">
+                <div class="work-item">
+                    <a class="work-name" href="https://www.madewith-luv.com/" target="_blank" rel="noopener">With Love</a>
+                    <p class="work-detail">My clothing brand's online store: product pages, size guides, a cart and Stripe checkout.</p>
+                </div>
+                <div class="work-item">
+                    <a class="work-name" href="https://www.madewith-luv.com/serenade/" target="_blank" rel="noopener">Serenade</a>
+                    <p class="work-detail">A fine-dining restaurant site with a candlelit home page, menus and reservations.</p>
+                </div>
+                <div class="work-item">
+                    <a class="work-name" href="https://www.madewith-luv.com/brightlane/" target="_blank" rel="noopener">Brightlane Homes</a>
+                    <p class="work-detail">A real estate agency site with home search, listings, galleries and viewing requests.</p>
+                </div>
+                <div class="work-item">
+                    <a class="work-name" href="https://www.madewith-luv.com/ashwood/" target="_blank" rel="noopener">Ashwood</a>
+                    <p class="work-detail">An art and history museum site with a searchable collection and timed-ticket checkout.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Panel 5 — Education -->
+    <section class="panel">
+        <div class="col">
+            <p class="panel-label">Education</p>
+            <p class="edu-school">Hunter College, New York</p>
+            <p class="edu-degree">Bachelor of Arts &nbsp;&middot;&nbsp; 2015 – 2020</p>
+            <p class="edu-note">School is where design became a discipline for me, not just instinct. I learned to make work that looks right and works right for the people using it.</p>
+            <div class="cap-grid edu-grid">
+                <div class="cap-item">
+                    <span class="cap-name">Digital Design</span>
+                    <span class="cap-detail">Layout, typography and colour as one system, and composing for screens of every size</span>
+                </div>
+                <div class="cap-item">
+                    <span class="cap-name">Usability &amp; UI/UX</span>
+                    <span class="cap-detail">Designing around how people actually read, navigate and decide, learned through hands-on projects</span>
+                </div>
+                <div class="cap-item">
+                    <span class="cap-name">Film Production</span>
+                    <span class="cap-detail">Storytelling, pacing and framing: how to hold attention and move someone through a piece</span>
+                </div>
+                <div class="cap-item">
+                    <span class="cap-name">Sound Design</span>
+                    <span class="cap-detail">Mood and rhythm built with sound, the sense I bring to motion, video and interactive work</span>
+                </div>
+            </div>
+            <p class="edu-close">All of it in the Adobe Creative Suite, and all of it still shapes how I work: every site, brand and campaign starts with the person on the other side of the screen.</p>
+        </div>
+    </section>
+
+    <!-- Panel 6 — Work with me. A profile link with no address stays hidden. -->
+    <section class="panel">
+        <div class="col">
+            <p class="panel-label">Work With Me</p>
+            <p class="hire-head">Have a project in mind?</p>
+            <p class="hire-note">Websites, online stores, brand identity and creative direction. Tell me what you're building.</p>
+            <a class="hero-email" href="mailto:barrioscharles97@gmail.com">barrioscharles97@gmail.com</a>
+            <div class="hire-links" id="hireLinks">
+                <span class="hire-label">Or hire me on</span>
+                <a class="hire-link" href="https://www.upwork.com/freelancers/~01ff1c1f88e1055c5f" target="_blank" rel="noopener">Upwork</a>
+                <a class="hire-link" href="https://www.fiverr.com/s/zAr6b6d" target="_blank" rel="noopener">Fiverr</a>
+                <a class="hire-link" href="https://www.freelancer.com/u/SunnyYetCloudy" target="_blank" rel="noopener">Freelancer</a>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+<script src="PortfolioGallery.js"></script>
+
+<!-- ── The watercolour: each video frame is repainted on the graphics card ── -->
+<script>
+(function () {
+    var video = document.getElementById('bgVideo');
+    var canvas = document.getElementById('paint');
+    var gl = null;
+    try { gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' }); } catch (e) {}
+    if (!gl) { document.body.classList.add('no-paint'); return; }
+
+    var VERT = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
+    var FRAG = [
+    '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+    'precision highp float;',
+    '#else',
+    'precision mediump float;',
+    '#endif',
+    'uniform sampler2D uTex;',
+    'uniform vec2  uRes;',       // canvas size in pixels
+    'uniform float uVidAspect;', // video width / height
+    'uniform float uTime;',
+    'uniform float uReveal;',    // 0 = bare paper, 1 = fully painted
+    'uniform float uSide;',      // 1 = paint thins out toward the right (desktop), 0 = even wash (phones)
+    'uniform float uWash;',      // strength of the even wash on phones
+    'uniform float uFocus;',     // which part of the video stays in view when it is cropped (0 left, 1 right)
+
+    'float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
+    'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);',
+    '  return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x), mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), f.x), f.y); }',
+    'float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a*noise(p); p = p*2.03 + 11.7; a *= 0.5; } return s; }',
+
+    // the video laid over the screen like object-fit: cover
+    'vec2 cover(vec2 uv){',
+    '  float sa = uRes.x / uRes.y;',
+    '  vec2 v = uv;',
+    '  if (sa > uVidAspect) { float k = uVidAspect / sa; v.y = (uv.y - 0.5) * k + 0.5; }',
+    '  else { float k = sa / uVidAspect; v.x = uv.x * k + (1.0 - k) * uFocus; }',
+    '  return vec2(v.x, 1.0 - v.y);',
+    '}',
+    'float lum(vec2 uv){ return dot(texture2D(uTex, cover(uv)).rgb, vec3(0.299, 0.587, 0.114)); }',
+
+    'void main(){',
+    '  vec2 uv = gl_FragCoord.xy / uRes;',
+    '  float asp = uRes.x / uRes.y;',
+    '  vec2 p = vec2(uv.x * asp, uv.y);',
+    '  float t = uTime;',
+
+    // wet paper pulls the picture around a little: edges bleed and wander
+    '  vec2 warp = vec2(fbm(p*3.1 + vec2(t*0.035, 0.0)), fbm(p*3.1 + vec2(7.3, -t*0.03))) - 0.5;',
+    '  vec2 wuv = uv + warp * vec2(0.03 / asp, 0.03);',
+
+    // a soft brush: average the tone over a small disc, and over a wider one
+    '  float near = 0.0, far = 0.0;',
+    '  for (int i = 0; i < 10; i++){',
+    '    float fi = float(i);',
+    '    float a = fi * 2.39996;',
+    '    float r = sqrt((fi + 0.5) / 10.0);',
+    '    vec2 d = vec2(cos(a), sin(a)) * r * vec2(1.0 / asp, 1.0);',
+    '    near += lum(wuv + d * 0.007);',
+    '    if (i < 6) far += lum(wuv + d * 0.03);',
+    '  }',
+    '  near /= 10.0; far /= 6.0;',
+    '  float tone = clamp((near - 0.06) * 1.25, 0.0, 1.0);',
+    '  tone = pow(tone, 0.85);',
+
+    // flatten the tone into a few washes, with soft steps between them
+    '  float steps = 5.0;',
+    '  float x = tone * steps + (noise(p*7.0) - 0.5) * 0.5;',
+    '  float f = fract(x);',
+    '  float q = (floor(x) + smoothstep(0.3, 0.7, f)) / steps;',
+    '  float density = clamp(1.0 - q, 0.0, 1.0);',
+    // pigment pools where a wash ends, and along strong edges
+    '  density += (1.0 - abs(2.0 * smoothstep(0.3, 0.7, f) - 1.0)) * 0.10;',
+    '  density += clamp(abs(near - far) * 1.6, 0.0, 0.25);',
+
+    // paper: fibres and tooth
+    '  vec2 px = gl_FragCoord.xy;',
+    '  float tooth = noise(px * 0.9) * 0.6 + noise(px * 0.35) * 0.4;',
+    '  float fibre = fbm(vec2(p.x * 40.0, p.y * 9.0));',
+    '  vec3 paper = vec3(0.957, 0.937, 0.890) * (0.965 + 0.05 * tooth) * (0.985 + 0.03 * fibre);',
+    // pigment settles into the paper tooth
+    '  density *= 0.80 + 0.40 * tooth;',
+
+    // the stains that form the picture: blots that spread from a few points
+    '  float grow = uReveal * 1.9 - 0.12;',
+    '  float field = 9.0;',
+    '  field = min(field, distance(p, vec2(0.30*asp, 0.56)));',
+    '  field = min(field, distance(p, vec2(0.14*asp, 0.26)) + 0.18);',
+    '  field = min(field, distance(p, vec2(0.52*asp, 0.78)) + 0.26);',
+    '  field = min(field, distance(p, vec2(0.60*asp, 0.24)) + 0.38);',
+    '  field = min(field, distance(p, vec2(0.05*asp, 0.85)) + 0.34);',
+    '  field += (fbm(p*2.6 + 3.0) - 0.5) * 0.55 + (fbm(p*11.0) - 0.5) * 0.10;',
+    '  float edge = grow - field;',
+    '  float mask = smoothstep(0.0, 0.16, edge);',
+    // the wet rim of a spreading stain is darker, and dries as the painting settles
+    '  float rim = smoothstep(0.0, 0.05, edge) * (1.0 - smoothstep(0.05, 0.20, edge));',
+    '  density += rim * 0.30 * (1.0 - smoothstep(0.85, 1.0, uReveal));',
+
+    // leave the right side of the sheet nearly bare for the text
+    '  float sideFade = 1.0 - smoothstep(0.33, 0.53, uv.x + (fbm(p*2.2 + 20.0) - 0.5) * 0.20);',
+    // on phones the wash is pale behind the text and fuller toward the foot of the sheet
+    '  float phoneFade = mix(uWash * 1.9, uWash, smoothstep(0.08, 0.5, uv.y));',
+    '  float fade = mix(phoneFade, max(sideFade, 0.04), uSide);',
+    // and the top edge stays bare so the name in the bar reads clearly
+    '  fade *= 1.0 - 0.9 * smoothstep(0.86, 0.95, uv.y + (fbm(p*4.0 + 50.0) - 0.5) * 0.06);',
+
+    // pigments: ochre in the lights, sienna or a grey green in the middle, indigo in the shadows
+    '  float hueN = fbm(p*1.3 + vec2(40.0, t*0.01));',
+    '  vec3 light  = vec3(0.86, 0.70, 0.44);',
+    '  vec3 mid    = mix(vec3(0.66, 0.33, 0.20), vec3(0.30, 0.46, 0.45), smoothstep(0.35, 0.65, hueN));',
+    '  vec3 shadow = mix(vec3(0.12, 0.16, 0.30), vec3(0.20, 0.13, 0.22), smoothstep(0.4, 0.7, fbm(p*1.7 + 9.0)));',
+    '  float dn = clamp(density, 0.0, 1.0);',
+    '  vec3 pig = mix(light, mid, smoothstep(0.18, 0.5, dn));',
+    '  pig = mix(pig, shadow, smoothstep(0.5, 0.88, dn));',
+
+    '  float amount = clamp(dn * 1.12, 0.0, 1.0) * mask * fade;',
+    '  vec3 col = paper * mix(vec3(1.0), pig, amount);',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+    ].join('\n');
+
+    function compile(type, src) {
+        var s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(s)); return null; }
+        return s;
+    }
+    var vs = compile(gl.VERTEX_SHADER, VERT), fs = compile(gl.FRAGMENT_SHADER, FRAG);
+    var prog = gl.createProgram();
+    if (!vs || !fs) { document.body.classList.add('no-paint'); return; }
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { document.body.classList.add('no-paint'); return; }
+    gl.useProgram(prog);
+
+    var buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([244, 239, 227]));
+
+    var U = {};
+    ['uTex', 'uRes', 'uVidAspect', 'uTime', 'uReveal', 'uSide', 'uWash', 'uFocus'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+    gl.uniform1i(U.uTex, 0);
+
+    var phone = false;
+    function resize() {
+        phone = window.innerWidth <= 768;
+        // painted a little under screen size: softer, and far lighter on the device
+        var scale = Math.min(1, 1000 / Math.max(window.innerWidth, window.innerHeight)) * (phone ? 0.8 : 0.9);
+        canvas.width  = Math.max(2, Math.round(window.innerWidth  * scale));
+        canvas.height = Math.max(2, Math.round(window.innerHeight * scale));
+        gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var REVEAL_MS = calm ? 1 : 9000;
+    var revealStart = null, last = 0, hasFrame = false;
+
+    function frame(now) {
+        requestAnimationFrame(frame);
+        if (document.hidden || now - last < 40) return;       // about 24 pictures a second, like the video
+        last = now;
+        if (video.readyState >= 2 && video.videoWidth) {
+            try {
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+                hasFrame = true;
+            } catch (e) { document.body.classList.add('no-paint'); return; }
+        }
+        if (hasFrame && revealStart === null) revealStart = now;
+        var r = revealStart === null ? 0 : Math.min(1, (now - revealStart) / REVEAL_MS);
+        r = 1 - Math.pow(1 - r, 1.5);                          // fast at first, settling slowly
+        gl.uniform2f(U.uRes, canvas.width, canvas.height);
+        gl.uniform1f(U.uVidAspect, video.videoWidth ? video.videoWidth / video.videoHeight : 16 / 9);
+        gl.uniform1f(U.uTime, calm ? 0 : now / 1000);
+        gl.uniform1f(U.uReveal, r);
+        gl.uniform1f(U.uSide, phone ? 0 : 1);
+        gl.uniform1f(U.uWash, 0.26);
+        gl.uniform1f(U.uFocus, 0.22);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    requestAnimationFrame(frame);
+    video.play().catch(function () {});
+}());
+</script>
+
+<script>
+(function () {
+
+    var container  = document.getElementById('panelsContainer');
+    var dots       = document.querySelectorAll('.panel-dot');
+    var arrowUp    = document.getElementById('arrowUp');
+    var arrowDown  = document.getElementById('arrowDown');
+    var panels     = document.querySelectorAll('.panel');
+    var total      = panels.length;
+    var current    = 0;
+    var scrolling  = false;
+
+    function goTo(index) {
+        if (index < 0 || index >= total) return;
+        current = index;
+        panels[current].scrollIntoView({ behavior: 'smooth' });
+        updateUI();
+    }
+
+    function updateUI() {
+        dots.forEach(function (d, i) { d.classList.toggle('active', i === current); });
+        arrowUp.classList.toggle('hidden', current === 0);
+        arrowDown.classList.toggle('hidden', current === total - 1);
+    }
+
+    dots.forEach(function (dot) {
+        dot.addEventListener('click', function () { goTo(parseInt(dot.dataset.index)); });
+    });
+
+    arrowUp.addEventListener('click', function () { goTo(current - 1); });
+    arrowDown.addEventListener('click', function () { goTo(current + 1); });
+
+    container.addEventListener('scroll', function () {
+        if (scrolling) return;
+        var idx = Math.round(container.scrollTop / container.clientHeight);
+        if (idx !== current) { current = idx; updateUI(); }
+    });
+
+    container.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        if (scrolling) return;
+        scrolling = true;
+        goTo(e.deltaY > 0 ? current + 1 : current - 1);
+        setTimeout(function () { scrolling = false; }, 700);
+    }, { passive: false });
+
+    var touchStartY = 0;
+    container.addEventListener('touchstart', function (e) {
+        touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    container.addEventListener('touchend', function (e) {
+        var diff = touchStartY - e.changedTouches[0].clientY;
+        if (Math.abs(diff) > 40) goTo(diff > 0 ? current + 1 : current - 1);
+    }, { passive: true });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown' || e.key === 'PageDown') goTo(current + 1);
+        if (e.key === 'ArrowUp' || e.key === 'PageUp') goTo(current - 1);
+    });
+
+    /* Profile links with no address stay hidden */
+    var hireLinks = document.getElementById('hireLinks');
+    var shown = 0;
+    Array.prototype.forEach.call(hireLinks.querySelectorAll('.hire-link'), function (a) {
+        if (a.getAttribute('href')) shown++; else a.style.display = 'none';
+    });
+    if (!shown) hireLinks.style.display = 'none';
+
+    updateUI();
+}());
+</script>
+<script src="PortfolioNav.js?v=20261113"></script>
+</body>
+</html>

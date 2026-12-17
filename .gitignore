@@ -1,0 +1,31 @@
+# Background music for madewith-luv.com: full commercial albums (one is over GitHub's
+# 100 MB file limit), kept on the web host only and not in the repo.
+music/
+# Portfolio showcase videos: each is over GitHub's 100 MB file limit,
+# so they stay on the web host only. (Videos/info-bg.mp4 is small and is kept.)
+PORTFOLIO/Videos/[0-9].mp4
+chaos-matters-preview.mp4
+chaos-matters-nuke.mp4
+chaos-matters-space.mp4
+chaos-matters-upload.zip
+chaos-matters-comparison.png
+chaos-matters-to-menu.mp4
+portfolio-landing-preview.jpg
+portfolio-nav-desktop.jpg
+portfolio-nav-phone.jpg
+portfolio-nav-upload.zip
+portfolio-about-desktop.jpg
+portfolio-about-phone.jpg
+portfolio-about-painting.jpg
+portfolio-update.zip
+portfolio-403-fix.zip
+portfolio-screenshots/
+portfolio-screenshots.zip
+portfolio-screenshots-overview.jpg
+portfolio-music-phone.jpg
+portfolio-designs-laptop.jpg
+portfolio-designs-phone.jpg
+hot-n-trendy-*.png
+hot-n-trendy-*.jpg
+hot-n-trendy.zip
+chaos-matters-fix.zip
