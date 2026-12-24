@@ -21,6 +21,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D uNoise;
 uniform sampler2D uFrame;     // the home page at the moment the water came in
+uniform sampler2D uDetail;    // the painted detail tile: relief, cells, caustic web, ridges
 uniform vec2  uRes;
 uniform float uTime;
 uniform float uLevel;         // flood: the waterline, in screen heights from the bottom
@@ -69,6 +70,15 @@ float caustic(vec2 q, float t) {
     float c = noise3(vec3(q * 0.9 + 9.0, t * 0.5)), d = noise3(vec3(q * 0.9 * 1.27 + 2.0, t * 0.43 + 7.0));
     return l * 0.55 + (1.0 - smoothstep(0.0, 0.03, abs(c - d))) * 0.35;
 }
+// the same light, from the painted web: two layers drifting across each other, where they cross it focuses
+float causticW(vec2 q, float t) {
+    float a = texture2D(uDetail, q * 0.055 + vec2(t * 0.011, t * 0.007)).b;
+    float b = texture2D(uDetail, q * 0.071 + vec2(-t * 0.009, t * 0.012) + 0.37).b;
+    return min(a, b) * 1.6 + a * b * 0.6;
+}
+vec3 causticRGB(vec2 q, float t) {      // a little rainbow at the edges, like light through a lens
+    return vec3(causticW(q + vec2(0.05, 0.015), t), causticW(q, t), causticW(q - vec2(0.05, 0.015), t));
+}
 
 /* ---------------- the seabed ---------------- */
 float sharedFloor(vec2 p) {     // the same sums of waves run in the page script, so we never swim through it
@@ -76,6 +86,8 @@ float sharedFloor(vec2 p) {     // the same sums of waves run in the page script
     return -40.0 + 10.0 * sin(p.x * 0.031 + 2.0 * sin(p.y * 0.017)) + 8.0 * sin(p.y * 0.027 + 1.3)
            + 14.0 * sin(p.x * 0.011) * sin(p.y * 0.013) - 70.0 * smoothstep(0.55, 0.95, s);
 }
+// the march only needs the broad shape (one noise read per step); the lighting uses the full relief
+float floorM(vec2 p) { return sharedFloor(p) + (noise3(vec3(p * 0.09, 1.0)) - 0.5) * 3.75; }
 float floorH(vec2 p) { return sharedFloor(p) + (fbm2o(vec3(p * 0.09, 1.0)) - 0.5) * 5.0; }
 
 /* ---------------- shapes for stone and wrecks ---------------- */
@@ -136,7 +148,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
     float tt = 0.6;
     for (int i = 0; i < 44; i++) {
         vec3 p = ro + rd * tt;
-        float h = p.y - floorH(p.xz);
+        float h = p.y - floorM(p.xz);
         if (h < 0.02 * tt) { kind = 1.0; tHit = tt; break; }
         tt += max(h * 0.55, 0.12 + tt * 0.012);
         if (tt > TMAX) break;
@@ -212,11 +224,26 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
         float e = 0.08 + tHit * 0.004;
         if (kind < 1.5) {
             N = normalize(vec3(floorH(p.xz - vec2(e, 0.0)) - floorH(p.xz + vec2(e, 0.0)), 2.0 * e, floorH(p.xz - vec2(0.0, e)) - floorH(p.xz + vec2(0.0, e))));
-            // sand, rock, sea grass and coral gardens
-            float n1 = fbm3(vec3(p.xz * 0.12, 4.0)), n2 = fbm2o(vec3(p.xz * 0.5, 9.0)), n3 = noise3(vec3(p.xz * 2.2, 1.0));
-            vec3 sand = mix(vec3(0.62, 0.55, 0.42), vec3(0.78, 0.70, 0.55), n2);
-            vec3 rock = mix(vec3(0.24, 0.24, 0.26), vec3(0.36, 0.33, 0.30), n3);
-            base = mix(sand, rock, smoothstep(0.55, 0.7, n1) * smoothstep(0.75, 0.4, N.y));
+            float fineK = 1.0 - smoothstep(22.0, 65.0, tHit);           // fine detail fades with distance, so nothing shimmers
+            vec4 D1 = texture2D(uDetail, p.xz * 0.04);                  // a 25-unit tile
+            vec4 D2 = texture2D(uDetail, p.xz * 0.21 + 0.31);           // a 5-unit tile
+            float n1 = D1.r, n2 = D2.r, n3 = noise3(vec3(p.xz * 2.2, 1.0));
+            // rock where the ground is steep or the relief rises, sand everywhere else
+            float rocky = smoothstep(0.52, 0.68, n1 + (1.0 - N.y) * 0.9 + (D1.a - 0.5) * 0.3);
+            // sand ripples, combed into lines by the current
+            float ra = 0.6 + n1 * 1.4;
+            vec2 rdir = vec2(cos(ra), sin(ra));
+            float ph = dot(p.xz, rdir) * 2.6 + n1 * 9.0 + D2.r * 2.0;
+            N.xz -= rdir * cos(ph) * 0.2 * (1.0 - rocky) * fineK;
+            vec3 sand = mix(vec3(0.62, 0.55, 0.42), vec3(0.8, 0.72, 0.56), n2) * (0.92 + 0.12 * sin(ph));
+            sand *= 0.9 + 0.2 * texture2D(uDetail, p.xz * 1.1).r * fineK;          // grain
+            // rock: bumpy, cracked and cobbled, with pebbles gathered at its edges
+            float tone = texture2D(uDetail, p.xz * 0.5 + 0.13).r;
+            vec3 rock = mix(vec3(0.26, 0.25, 0.27), vec3(0.44, 0.39, 0.33), D2.r) * (0.75 + 0.45 * mix(0.5, tone, fineK));
+            N.xz += (vec2(D2.r, tone) - 0.5) * 0.8 * rocky * fineK;
+            base = mix(sand, rock, rocky);
+            float peb = smoothstep(0.3, 0.12, D2.g) * smoothstep(0.15, 0.5, rocky) * (1.0 - smoothstep(0.6, 0.9, rocky));
+            base = mix(base, vec3(0.52, 0.48, 0.43) * (0.75 + 0.5 * D2.r), peb * fineK);
             float reef = smoothstep(0.40, 0.58, noise3(vec3(p.xz * 0.045, 6.0))) * smoothstep(-85.0, -30.0, p.y);
             float blob = smoothstep(0.55, 0.72, noise3(vec3(p.xz * 0.7, 2.0)) + n3 * 0.25);
             // each clump of coral takes one colour from the reef's palette, blended softly at the edges
@@ -228,19 +255,33 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
             vec3 coral = mix(mix(pinkC, violetC, smoothstep(0.42, 0.58, c1)), mix(goldC, tealC, smoothstep(0.42, 0.58, c1)), smoothstep(0.45, 0.6, c2));
             coral *= 1.55;
             float cm = reef * blob;
+            // each clump is a mound: tilt the light across it and shade its foot
+            float bx = noise3(vec3((p.xz + vec2(0.25, 0.0)) * 0.7, 2.0)), bz = noise3(vec3((p.xz + vec2(0.0, 0.25)) * 0.7, 2.0)), b0 = noise3(vec3(p.xz * 0.7, 2.0));
+            N.xz -= vec2(bx - b0, bz - b0) * 9.0 * reef * smoothstep(0.45, 0.62, b0 + n3 * 0.25);
+            base *= 1.0 - 0.35 * reef * smoothstep(0.45, 0.58, b0 + n3 * 0.25) * (1.0 - blob);
             base = mix(base, coral, cm);
             if (cm > 0.05) {
                 float knob = noise3(vec3(p.xz * 3.5, p.y * 3.5));
+                float polyp = smoothstep(0.08, 0.5, texture2D(uDetail, p.xz * 0.55 + 0.7).g);     // a skin of tiny polyps
                 N = normalize(N + vec3(knob - 0.5, 0.0, noise3(vec3(p.zx * 3.5, 7.0)) - 0.5) * 1.4 * cm);
-                base *= 0.75 + 0.5 * knob;
+                base *= (0.75 + 0.5 * knob) * mix(1.0, 0.55 + 0.6 * polyp, cm * fineK);
+                base += coral * (1.0 - polyp) * 0.22 * cm * fineK;                                  // their open mouths catch the light
             }
             float grass = smoothstep(0.55, 0.7, noise3(vec3(p.xz * 0.06, 12.0))) * (1.0 - reef) * smoothstep(0.85, 0.95, N.y);
             base = mix(base, mix(vec3(0.15, 0.38, 0.12), vec3(0.32, 0.48, 0.16), n3), grass * smoothstep(0.35, 0.7, n2));
             base *= 0.85 + 0.3 * n3;
+            base *= mix(1.0, 0.6 + 0.4 * (1.0 - smoothstep(0.3, 0.65, D2.g)), rocky * fineK);   // shade in the gaps between stones
+            N = normalize(N);
         } else if (kind < 2.5) {
             N = normalize(kelpN + vec3(0.0, 0.6, 0.0));
             float vein = noise3(p * vec3(1.5, 4.0, 1.5));
             base = mix(vec3(0.35, 0.42, 0.08), vec3(0.62, 0.48, 0.12), kelpH) * (0.7 + 0.6 * vein);
+            // veins running the length of the blade, darker edges, and the odd spot of age
+            float ang = atan(kelpN.z, kelpN.x);
+            float streak = texture2D(uDetail, vec2(ang * 0.6 + kelpH * 7.0, p.y * 0.035)).a;
+            base *= 0.8 + 0.45 * smoothstep(0.55, 0.9, streak);
+            base *= 0.6 + 0.4 * abs(dot(kelpN, rd));
+            base = mix(base, base * vec3(0.55, 0.45, 0.2), smoothstep(0.7, 0.8, noise3(p * vec3(3.0, 1.2, 3.0) + kelpH * 9.0)) * 0.6);
         } else {
             vec3 lp = (p - objP) / objS;
             lp.xz = rot(objQ.z) * lp.xz; lp.xy = rot(objQ.w) * lp.xy;
@@ -259,8 +300,8 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
         // daylight from above, scattered and patterned by the waves
         float diff = max(dot(N, L), 0.0) * 0.8 + 0.25 * (N.y * 0.5 + 0.5);
         vec2 cq = p.xz + L.xz / L.y * (-p.y);
-        float cau = caustic(cq, t) * smoothstep(-95.0, -8.0, p.y) * max(N.y, 0.0);
-        vec3 lit = base * sunAt(p.y) * (diff * 1.15 + cau * 1.3) + base * waterTint(p.y) * 0.5;
+        vec3 cau = causticRGB(cq, t) * smoothstep(-95.0, -8.0, p.y) * max(N.y, 0.0);
+        vec3 lit = base * sunAt(p.y) * (diff * 1.15 + cau * 1.2) + base * waterTint(p.y) * 0.5;
         if (kind > 1.5 && kind < 2.5) lit += base * vec3(1.1, 1.2, 0.5) * (0.35 + 0.9 * pow(max(dot(rd, L), 0.0), 2.0)) * sunAt(p.y) * 0.8;   // light glowing through the blades   // light through the blades
         // the water between us and it
         vec3 tr = exp(-ABS * tHit * (1.0 + 0.6 * smoothstep(-20.0, -140.0, ro.y)));
@@ -292,7 +333,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
             float s = (float(i) + 0.5) / 7.0 * lim;
             vec3 q = ro + rd * s;
             vec2 sq2 = q.xz + L.xz / L.y * (-q.y);
-            float beam = smoothstep(0.35, 0.85, noise3(vec3(sq2 * 0.09, t * 0.08)) * 0.7 + noise3(vec3(sq2 * 0.23, t * 0.15 + 4.0)) * 0.5);
+            float beam = smoothstep(0.35, 0.85, texture2D(uDetail, sq2 * 0.0112 + vec2(t * 0.0009, t * 0.0006)).r * 0.75 + texture2D(uDetail, sq2 * 0.029 + vec2(0.5 - t * 0.0016, t * 0.0011)).r * 0.5);
             shafts += beam * exp(min(q.y, 0.0) * 0.03) * exp(-s * 0.03);
         }
         col += vec3(0.6, 0.9, 0.92) * shafts / 7.0 * (0.3 + 0.9 * pow(max(dot(rd, L), 0.0), 2.0)) * 0.9;
@@ -348,8 +389,19 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
                 vec3 bodyC = mix(belly, back, smoothstep(-0.3, 0.5, bn.y));
                 bodyC = mix(bodyC, vec3(1.0), stripe);
                 if (part > 0.5) bodyC = back * 0.9;
+                // scales, a lateral line, an eye, and a pearly sheen at the edges
+                vec3 lh = (lo0 + ld0 * best) / scale;
+                if (part < 0.5) {
+                    float scl = sin(lh.z * 95.0 + sin(lh.y * 95.0) * 1.6) * sin(lh.y * 95.0 + lh.z * 30.0);
+                    bodyC *= 0.88 + 0.12 * scl;
+                    bodyC *= 1.0 - 0.3 * exp(-sq(lh.y / 0.008)) * step(lh.z, 0.25);
+                    float eye = length(vec2(lh.y - 0.04, lh.z - 0.25));
+                    bodyC = mix(bodyC, vec3(0.02), smoothstep(0.026, 0.018, eye));
+                    bodyC += vec3(0.9) * smoothstep(0.009, 0.0, length(vec2(lh.y - 0.048, lh.z - 0.256)));
+                }
                 vec3 body = bodyC * (0.45 + 0.6 * max(bn.y, 0.0) + 0.2 * abs(bn.x));
                 body += vec3(1.0) * pow(max(bn.y, 0.0), 8.0) * (kindF < 1.0 ? 0.6 : 0.25);     // the flash of scales in the light
+                body += vec3(0.35, 0.75, 0.85) * pow(1.0 - abs(bn.x), 3.0) * 0.12 * (part < 0.5 ? 1.0 : 0.0);
                 body *= sunAt(fp.y) * 1.05 + waterTint(fp.y) * 0.45;
                 vec3 tr = exp(-ABS * best);
                 col = body * tr + bgW * (1.0 - tr);
@@ -374,7 +426,14 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
         }
         if (best < tHit) {
             vec3 q = ro + rd * best;
-            vec3 body = vec3(0.16, 0.2, 0.26) * (sunAt(q.y) * 0.9 + 0.2);
+            // dark and mottled on top, pale below, with long grooves down the throat
+            vec3 wl = (lo + ld * best) / uWhale.w;
+            float belly = smoothstep(0.02, -0.12, wl.y);
+            float mott = noise3(wl * vec3(9.0, 9.0, 3.0));
+            vec3 skin = mix(vec3(0.14, 0.18, 0.24) * (0.8 + 0.4 * mott), vec3(0.55, 0.6, 0.62), belly);
+            skin *= 1.0 - 0.35 * belly * step(0.5, fract(wl.x * 38.0)) * step(0.1, wl.z);
+            skin = mix(skin, vec3(0.75, 0.73, 0.68), smoothstep(0.72, 0.8, noise3(wl * 14.0)) * (1.0 - belly) * 0.6);   // barnacles
+            vec3 body = skin * (sunAt(q.y) * (0.55 + 0.6 * (1.0 - belly)) + 0.2);
             vec3 tr = exp(-ABS * best * 0.8);
             col = body * tr + bgW * (1.0 - tr);
             tHit = best;
@@ -516,8 +575,49 @@ void main() {
     gl_FragColor = vec4(col, 1.0);
 }`;
 
+    /* Painted once while the site loads: a 512px tile that repeats seamlessly, holding
+       R: rolling relief (seven octaves), G: cells (pebbles, coral polyps), B: the caustic web, A: ridges (cracks in rock).
+       Reading this is far cheaper than computing noise, so the seabed gets more detail for less work. */
+    const DETAIL = `
+precision highp float;
+varying vec2 vUv;
+vec2 hash22(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+// value noise that wraps every 'per' cells, so the tile has no seams
+float pnoise(vec2 p, float per) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash22(mod(i, per)).x, b = hash22(mod(i + vec2(1.0, 0.0), per)).x;
+    float c = hash22(mod(i + vec2(0.0, 1.0), per)).x, d = hash22(mod(i + vec2(1.0, 1.0), per)).x;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float pfbm(vec2 p, float per) { float s = 0.0, a = 0.5; for (int i = 0; i < 7; i++) { s += a * pnoise(p, per); p *= 2.0; per *= 2.0; a *= 0.5; } return s / 0.9921875; }
+float pridge(vec2 p, float per) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { float n = 1.0 - abs(pnoise(p, per) * 2.0 - 1.0); s += a * n * n; p *= 2.0; per *= 2.0; a *= 0.5; } return s / 0.96875; }
+// cell noise that wraps: distance to the nearest and second-nearest point
+vec2 pvor(vec2 p, float per) {
+    vec2 i = floor(p), f = fract(p);
+    float d1 = 8.0, d2 = 8.0;
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+        vec2 g = vec2(float(x), float(y));
+        vec2 r = g + hash22(mod(i + g, per)) - f;
+        float d = dot(r, r);
+        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    return vec2(sqrt(d1), sqrt(d2));
+}
+void main() {
+    float relief = pfbm(vUv * 8.0, 8.0);
+    float cells = clamp(pvor(vUv * 12.0, 12.0).x * 0.85, 0.0, 1.0);
+    // the caustic web: the walls between warped cells, bright and soft-edged
+    vec2 cq = vUv * 10.0 + (vec2(pnoise(vUv * 5.0, 5.0), pnoise(vUv * 5.0 + 17.0, 5.0)) - 0.5) * 0.9;
+    vec2 cv = pvor(cq, 10.0);
+    float web = pow(1.0 - smoothstep(0.0, 0.32, cv.y - cv.x), 2.5);
+    gl_FragColor = vec4(relief, cells, web, pridge(vUv * 6.0, 6.0));
+}`;
+
     let ready = Promise.resolve(false);
     let canvas, gl, prog, U = {}, frameTex, noiseTex, ok = false, scale = 1;
+    let detailProg = null, detailTex = null;
     let S = null;
     const cam = { pos: [0, -12, 0], yaw: 0, pitch: -0.12, yawV: 0, pitchV: 0, boost: 0 };
     const aim = { x: 0.5, y: 0.5, on: false };
@@ -559,6 +659,7 @@ void main() {
         gl = c.getContext('webgl', { antialias: false }) || c.getContext('experimental-webgl');
         if (!gl) return false;
         prog = compile(VERT, FRAG);
+        detailProg = compile(VERT, DETAIL);
         const nz = new Uint8Array(256 * 256 * 4), R = new Uint8Array(256 * 256);
         for (let i = 0; i < R.length; i++) R[i] = Math.random() * 256;
         for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
@@ -569,6 +670,7 @@ void main() {
         }
         noiseTex = tex(256, 256, nz, true);
         frameTex = tex(1, 1, new Uint8Array([0, 0, 0, 255]), false);
+        detailTex = tex(256, 256, nz, true);       // stands in until the real detail is painted
         const buf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -576,21 +678,55 @@ void main() {
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         const ext = gl.getExtension('KHR_parallel_shader_compile');
         ready = new Promise(res => {
-            const poll = () => { if (!ext || gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) res(); else setTimeout(poll, 25); };
+            const done = p => !ext || gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR);
+            const poll = () => { if (done(prog) && done(detailProg)) res(); else setTimeout(poll, 25); };
             poll();
         }).then(() => {
             if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
                 console.warn('Chaos Matters: ocean shader failed', gl.getProgramInfoLog(prog), prog._sh.map(s => gl.getShaderInfoLog(s)).join(' '));
                 return false;
             }
+            paintDetail();
             gl.useProgram(prog);
-            ['uNoise', 'uFrame', 'uRes', 'uTime', 'uLevel', 'uDrown', 'uMix', 'uCam', 'uRot', 'uSeed', 'uObj', 'uObjQ', 'uJelly',
+            ['uNoise', 'uFrame', 'uDetail', 'uRes', 'uTime', 'uLevel', 'uDrown', 'uMix', 'uCam', 'uRot', 'uSeed', 'uObj', 'uObjQ', 'uJelly',
              'uWhale', 'uWhaleD', 'uAura', 'uVhs', 'uRoll', 'uStatic'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+            gl.uniform1i(U.uNoise, 0); gl.uniform1i(U.uFrame, 1); gl.uniform1i(U.uDetail, 2);
             ok = true;
             return true;
         });
         wire();
         return true;
+    }
+
+    // paint the detail tile once (if this ever fails, the random stand-in keeps everything working)
+    function paintDetail() {
+        if (!gl.getProgramParameter(detailProg, gl.LINK_STATUS)) {
+            console.warn('Chaos Matters: ocean detail shader failed', detailProg._sh.map(s => gl.getShaderInfoLog(s)).join(' '));
+            return;
+        }
+        const N = 512, t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        const fb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+            gl.useProgram(detailProg);
+            gl.viewport(0, 0, N, N);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            // smaller copies for distant ground: no shimmer, and faster to read
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            gl.deleteTexture(detailTex);
+            detailTex = t;
+        } else gl.deleteTexture(t);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.deleteFramebuffer(fb);
     }
 
     function warm() {
@@ -774,8 +910,10 @@ void main() {
         gl.useProgram(prog);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noiseTex);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, frameTex);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, detailTex);
         gl.uniform1i(U.uNoise, 0);
         gl.uniform1i(U.uFrame, 1);
+        gl.uniform1i(U.uDetail, 2);
         gl.uniform2f(U.uRes, canvas.width, canvas.height);
         gl.uniform1f(U.uTime, u.t);
         gl.uniform1f(U.uLevel, u.level);
@@ -823,5 +961,6 @@ void main() {
         addEventListener('resize', () => { if (S) resize(); });
     }
 
+    if (/[?&]debug/.test(location.search)) window.OceanDebug = { cam, aim, sharedFloor, get S() { return S; } };   // for testing only
     return { _cam: cam, init, warm, setQuality, get ready() { return ready; }, start, step, rewind, stop, K, get active() { return !!S; }, get ok() { return ok; } };
 })();

@@ -47,6 +47,8 @@ uniform vec3  uAura;          // xy = pointer, z = strength
 uniform float uVhs;           // rewind: tape distortion
 uniform float uRoll;          // rewind: vertical roll
 uniform float uStatic;        // rewind: the signal gives out
+uniform samplerCube uSky;     // the distant sky, painted once per visit
+uniform float uSkyOn;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec3 hash33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -210,6 +212,12 @@ vec3 galaxies(vec3 rd) {
     return col;
 }
 
+// the distant sky: read from the painted cube map, or drawn live if this device couldn't paint it
+vec3 skyAt(vec3 rd) {
+    if (uSkyOn > 0.5) { vec3 s = textureCube(uSky, rd).rgb; return s * s * 2.0; }
+    return milkyWay(rd) + galaxies(rd);
+}
+
 vec4 nebula(vec3 ro, vec3 rd, float maxT, float expand) {
     vec3 acc = vec3(0.0);
     float T = 1.0, t = 2.0;
@@ -222,42 +230,103 @@ vec4 nebula(vec3 ro, vec3 rd, float maxT, float expand) {
         float stepLen = t * 0.45;
         if (d > 0.001) {
             float w = fbm2o(q * 3.1 + 7.0);
-            float dust = smoothstep(0.55, 0.72, fbm2o(q * 1.7 + 11.0));
+            // dust in thin dark threads rather than blobs, and a glowing skin where the gas thins out
+            float dust = smoothstep(0.8, 0.96, 1.0 - abs(fbm2o(q * 1.7 + 11.0) * 2.0 - 1.0));
             float dens = d * (0.3 + 0.9 * w) * stepLen * 0.015;
             float k = fract(noise3(q * 0.45 + 3.0) * 1.6 + uSeed.x * 0.37);
-            vec3 c = nebulaColor(k, w) * (0.3 + 1.4 * w * w);
-            acc += T * c * dens * 2.6 * (1.0 - dust * 0.9);
-            T *= 1.0 - clamp(dens * (0.6 + dust * 2.5), 0.0, 1.0);
+            float skin = d * (1.0 - d) * 4.0;
+            vec3 c = nebulaColor(k, w) * (0.35 + 1.6 * w * w + skin * 0.7);
+            acc += T * c * dens * 3.0 * (1.0 - dust * 0.85);
+            T *= 1.0 - clamp(dens * (0.35 + dust * 2.2), 0.0, 1.0);
         }
         t *= 1.45;
     }
     return vec4(acc, T);
 }
 
+vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }
+float fbm5(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise3(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s / 0.96875; }
+
+// craters: dark bowls with bright rims, scattered through space so the surface cuts them as discs
+float craters(vec3 p) {
+    vec3 b = floor(p - 0.5);
+    float k = 0.0;
+    for (int x = 0; x <= 1; x++)
+    for (int y = 0; y <= 1; y++)
+    for (int z = 0; z <= 1; z++) {
+        vec3 id = b + vec3(float(x), float(y), float(z));
+        vec3 h = hash33(id + 17.0);
+        if (h.z < 0.35) continue;
+        float r = 0.18 + 0.3 * h.x;
+        float d = length(p - (id + 0.2 + 0.6 * h)) / r;
+        k += -0.5 * smoothstep(1.0, 0.2, d) + 0.35 * exp(-sq((d - 1.0) / 0.18));
+    }
+    return k;
+}
+
+// what the surface shader found, for the lighting afterwards
+float gSea, gCloud, gLights;
+
 vec3 planetSurface(vec3 N, vec3 h, float kind) {
-    float lat = N.y, lon = atan(N.z, N.x) + uTime * 0.015 * (0.5 + h.y);
-    vec3 c1, c2;
-    if (kind < 0.45) {        // gas giant: banded
-        float b = noise3(vec3(lat * 9.0, lon * 0.7, h.x * 20.0)) * 0.7 + noise3(vec3(lat * 25.0, lon * 2.0, h.y * 9.0)) * 0.3;
-        c1 = mix(vec3(0.85, 0.62, 0.38), vec3(0.3, 0.55, 0.75), step(0.5, h.z));
-        c2 = mix(vec3(0.55, 0.3, 0.2), vec3(0.75, 0.35, 0.6), h.x);
-        vec3 c = mix(c1, c2, smoothstep(0.35, 0.65, b));
-        float storm = exp(-sq((lat - (h.y - 0.5) * 0.8) * 9.0) - sq(sin((lon - h.z * 6.0) * 0.5) * 6.0));
-        return mix(c, vec3(0.9, 0.45, 0.3), storm * 0.7);
+    gSea = 0.0; gCloud = 0.0; gLights = 0.0;
+    float spinA = uTime * 0.015 * (0.5 + h.y);
+    vec3 P = rotY(N, spinA);              // turning the point (not the longitude) keeps the surface seamless
+    float lat = N.y;
+    if (kind < 0.45) {        // gas giant: turbulent bands, eddies and a great storm
+        float warp = fbm3(P * vec3(2.2, 7.0, 2.2) + h * 20.0);
+        float eddy = noise3(P * vec3(7.0, 22.0, 7.0) + h * 9.0);
+        float la = lat + (warp - 0.5) * 0.16 + (eddy - 0.5) * 0.04;
+        float bands = 0.5 + 0.5 * sin(la * (9.0 + 9.0 * h.x) + h.y * 6.0);
+        float fine = noise3(vec3(la * 70.0, h.z * 13.0, h.x * 7.0));
+        vec3 cA, cB, cC, cD;
+        if (h.z < 0.4)       { cA = vec3(0.93, 0.86, 0.72); cB = vec3(0.8, 0.58, 0.38); cC = vec3(0.6, 0.33, 0.2);  cD = vec3(0.98, 0.95, 0.88); }
+        else if (h.z < 0.72) { cA = vec3(0.72, 0.88, 0.96); cB = vec3(0.38, 0.62, 0.86); cC = vec3(0.2, 0.35, 0.68); cD = vec3(0.9, 0.97, 1.0); }
+        else                 { cA = vec3(0.92, 0.75, 0.88); cB = vec3(0.62, 0.38, 0.75); cC = vec3(0.35, 0.2, 0.5);  cD = vec3(1.0, 0.85, 0.7); }
+        vec3 c = mix(cA, cB, smoothstep(0.25, 0.75, bands));
+        c = mix(c, cC, smoothstep(0.55, 0.85, fine) * 0.55);
+        c = mix(c, cD, smoothstep(0.62, 0.9, warp) * 0.4);
+        // the great storm: an oval that slowly turns
+        vec3 sd = normalize(vec3(cos(h.x * 6.28), (h.y - 0.5) * 0.9, sin(h.x * 6.28)));
+        vec3 dv = (P - sd) * vec3(1.0, 2.4, 1.0);
+        float ds = length(dv);
+        float storm = smoothstep(0.24, 0.05, ds);
+        float curl = noise3(vec3(rot(ds * 14.0 - uTime * 0.3) * vec2(dv.x + dv.z, dv.y) * 10.0, h.z * 5.0));
+        c = mix(c, mix(cC, cD, curl) * vec3(1.15, 0.8, 0.7), storm * 0.85);
+        return c * (0.9 + 0.2 * fine);
     }
-    if (kind < 0.8) {         // rocky world with seas and ice
-        float n = fbm3(N * 2.4 + h * 30.0);
-        vec3 sea = mix(vec3(0.05, 0.16, 0.35), vec3(0.1, 0.35, 0.45), h.y);
-        vec3 land = mix(vec3(0.42, 0.3, 0.2), vec3(0.3, 0.42, 0.25), h.z);
-        vec3 c = mix(sea, land, smoothstep(0.5, 0.53, n));
-        c = mix(c, vec3(0.92), smoothstep(0.72, 0.8, abs(lat) + n * 0.15));
-        float cloud = smoothstep(0.55, 0.75, fbm3(N * 4.0 + vec3(uTime * 0.01, 0.0, 0.0) + h * 7.0));
-        return mix(c, vec3(0.95), cloud * 0.7);
+    if (kind < 0.8) {         // rocky world: continents, mountains, shallow seas, ice caps, weather
+        float cont = fbm5(P * 1.7 + h * 30.0);
+        float sea = 0.53 + (h.y - 0.5) * 0.1;
+        float mount = pow(1.0 - abs(noise3(P * 9.0 + h * 5.0) * 2.0 - 1.0), 3.0);
+        float hgt = cont + mount * 0.07 * smoothstep(sea, sea + 0.06, cont);
+        float wet = fbm3(P * 3.0 + 40.0 + h * 3.0);
+        float coast = smoothstep(sea - 0.05, sea, cont);
+        vec3 water = mix(mix(vec3(0.01, 0.05, 0.18), vec3(0.02, 0.1, 0.2), h.z), mix(vec3(0.04, 0.3, 0.42), vec3(0.08, 0.38, 0.36), h.z), coast * coast);
+        vec3 land = mix(mix(vec3(0.78, 0.6, 0.4), vec3(0.72, 0.42, 0.28), h.x), mix(vec3(0.16, 0.32, 0.12), vec3(0.3, 0.42, 0.18), h.x), smoothstep(0.42, 0.6, wet));
+        land = mix(land, vec3(0.42, 0.38, 0.34), smoothstep(0.67, 0.77, hgt));
+        float isLand = smoothstep(sea, sea + 0.008, hgt);
+        vec3 c = mix(water, land, isLand);
+        float ice = smoothstep(0.74, 0.82, abs(lat) + (cont - 0.5) * 0.3);
+        c = mix(c, vec3(0.93, 0.96, 1.0), max(ice, smoothstep(0.78, 0.83, hgt) * isLand));
+        gSea = (1.0 - isLand) * (1.0 - ice);
+        // clouds turn a little faster than the ground and curl as they go
+        vec3 cw = rotY(N, spinA * 1.6 + 0.4) * 3.2 + h * 7.0;
+        cw += (vec3(noise3(cw * 0.9), noise3(cw * 0.9 + 5.0), noise3(cw * 0.9 + 9.0)) - 0.5) * 1.6;
+        float cl = fbm5(cw) + (noise3(cw * 5.0) - 0.5) * 0.12;
+        gCloud = smoothstep(0.54, 0.8, cl);
+        c *= 1.0 - 0.3 * smoothstep(0.44, 0.58, cl) * (1.0 - gCloud);      // soft shade under their edges
+        c = mix(c, vec3(0.97), gCloud * 0.8);
+        // some worlds are lived on: their cities light up the night side
+        gLights = step(0.55, h.x) * isLand * (1.0 - ice) * smoothstep(0.55, 0.8, noise3(P * 30.0 + h * 3.0)) * smoothstep(0.5, 0.85, noise3(P * 95.0 + 3.0));
+        return c;
     }
-    // barren moon-like
-    float n = fbm3(N * 5.0 + h * 11.0);
-    float crater = smoothstep(0.62, 0.66, noise3(N * 11.0 + h * 3.0));
-    return mix(vec3(0.45, 0.42, 0.4), vec3(0.75, 0.72, 0.68), n) * (1.0 - crater * 0.35);
+    // barren: dust, dark plains and craters on craters
+    float n = fbm5(P * 4.0 + h * 11.0);
+    float mare = smoothstep(0.5, 0.62, fbm3(P * 1.6 + h * 4.0));
+    vec3 c = mix(vec3(0.5, 0.47, 0.44), vec3(0.78, 0.75, 0.7), n);
+    c = mix(c, c * vec3(0.55, 0.55, 0.6), mare);
+    c *= mix(vec3(1.0), vec3(1.15, 0.75, 0.55), step(0.62, h.x));          // some are rust red
+    return c * (1.0 + (craters(P * 5.0 + h * 50.0) + craters(P * 13.0 + h * 20.0) * 0.6) * 0.5);
 }
 
 vec3 universe(vec3 ro, vec3 rd, vec2 uv, vec2 A) {
@@ -265,7 +334,7 @@ vec3 universe(vec3 ro, vec3 rd, vec2 uv, vec2 A) {
     float expand = 1.0 + 3.0 * exp(-max(uBang, 0.0) * 0.6);
 
     vec3 col = vec3(0.004, 0.006, 0.014) + vec3(0.01, 0.0, 0.02) * (rd.y * 0.5 + 0.5);
-    col += milkyWay(rd) + starField(rd) + galaxies(rd);
+    col += skyAt(rd) + starField(rd);
 
     // planets, moons, suns and asteroids near us (listed by the page each frame).
     // The loops only find the nearest hit; the costly surface is shaded once afterwards.
@@ -297,9 +366,14 @@ vec3 universe(vec3 ro, vec3 rd, vec2 uv, vec2 A) {
                 float rr = length(ro + rd * tp - c) / R;
                 if (rr > 1.35 && rr < 2.4) {
                     vec4 RB = uRingB[i];
-                    float bands = 0.5 + 0.5 * sin(rr * 40.0 + RB.x * 9.0) * sin(rr * 13.0);
-                    float a = (0.25 + 0.6 * bands) * smoothstep(1.35, 1.45, rr) * (1.0 - smoothstep(2.25, 2.4, rr));
-                    vec3 rc = mix(vec3(0.85, 0.75, 0.6), vec3(0.6, 0.65, 0.8), RB.y) * (0.35 + 0.9 * max(dot(n, L) * sign(-dn), 0.15));
+                    // hundreds of fine ringlets, a dark gap, and the planet's shadow lying across them
+                    float fine = noise3(vec3(rr * 60.0, RB.x * 20.0, 0.5));
+                    float bands = 0.6 * fine + 0.4 * (0.5 + 0.5 * sin(rr * 23.0 + RB.x * 9.0));
+                    float gap = smoothstep(0.015, 0.045, abs(rr - (1.8 + RB.y * 0.25)));
+                    float a = (0.15 + 0.75 * bands) * gap * smoothstep(1.35, 1.45, rr) * (1.0 - smoothstep(2.25, 2.4, rr));
+                    float shade = sphereHit(ro + rd * tp, L, c, R) > 0.0 ? 0.12 : 1.0;
+                    vec3 rc = mix(vec3(0.88, 0.76, 0.6), vec3(0.62, 0.66, 0.82), RB.y) * (0.75 + 0.5 * fine);
+                    rc *= (0.35 + 0.9 * max(dot(n, L) * sign(-dn), 0.15)) * shade;
                     ringT = tp; ringCol = vec4(rc, a * (1.0 - smoothstep(85.0, 130.0, tp)) * near);
                 }
             }
@@ -349,20 +423,32 @@ vec3 universe(vec3 ro, vec3 rd, vec2 uv, vec2 A) {
         vec3 N = normalize(ro + rd * tHit - hitC);
         vec3 sc;
         if (hitKind < 1.5) {
-            float diff = smoothstep(-0.08, 0.5, dot(N, L));
+            float ndl = dot(N, L);
+            float diff = smoothstep(-0.08, 0.5, ndl);
             vec3 atm = mix(vec3(0.35, 0.6, 1.0), vec3(1.0, 0.55, 0.35), hitH.z);
-            float rim = pow(1.0 - max(dot(N, -rd), 0.0), 3.0);
-            sc = planetSurface(N, hitH, hitType) * (diff * 1.25 + 0.05) + atm * rim * (0.25 + diff * 0.9);   // a little starlight on the night side
+            float mu = max(dot(N, -rd), 0.0);
+            float rim = pow(1.0 - mu, 3.0);
+            sc = planetSurface(N, hitH, hitType) * (diff * 1.25 + 0.04) * (0.75 + 0.25 * mu);     // a little starlight on the night side, darker at the limb
+            sc += vec3(1.0, 0.92, 0.8) * pow(max(dot(N, normalize(L - rd)), 0.0), 80.0) * gSea * (1.0 - gCloud) * diff * 1.4;   // sun glint on the seas
+            sc += vec3(1.0, 0.45, 0.2) * exp(-sq(ndl / 0.12)) * (hitType < 0.8 ? 0.12 : 0.04);   // a sunset band along the terminator
+            sc += vec3(1.0, 0.75, 0.4) * gLights * smoothstep(0.1, -0.15, ndl) * 0.9;           // city lights in the dark
+            sc += atm * rim * (0.25 + diff * 0.9);
             hitFade *= 1.0 - smoothstep(85.0, 130.0, tHit);
         } else if (hitKind < 2.5) {
             sc = planetSurface(N, hitH, 0.9) * (smoothstep(-0.05, 0.4, dot(N, L)) * 1.2 + 0.01);
             hitFade *= 1.0 - smoothstep(85.0, 130.0, tHit);
         } else if (hitKind < 3.5) {
+            // a boiling surface of granules and dark spots, brightest at the centre
             vec3 suc = mix(vec3(1.0, 0.8, 0.5), vec3(0.75, 0.85, 1.0), hitH.z);
-            sc = suc * (2.2 + 1.2 * fbm3(N * 8.0 + uTime * 0.05)) * (0.6 + 0.4 * pow(max(dot(N, -rd), 0.0), 0.5));
+            vec3 Ps = rotY(N, uTime * 0.02);
+            float gran = fbm3(Ps * 14.0 + uTime * 0.08);
+            float spots = smoothstep(0.68, 0.76, fbm3(Ps * 3.0 + 9.0));
+            sc = suc * (2.0 + 1.6 * gran) * (0.45 + 0.55 * pow(max(dot(N, -rd), 0.0), 0.45)) * (1.0 - spots * 0.55);
         } else {
+            vec3 N0 = N;
             N = normalize(N + (vec3(noise3(N * 6.0 + hitH * 9.0), noise3(N * 6.0 + 3.0), noise3(N * 6.0 + 7.0)) - 0.5) * 0.9);
-            sc = vec3(0.32, 0.28, 0.25) * (smoothstep(-0.1, 0.6, dot(N, L)) * 1.3 + 0.02);
+            vec3 rc = mix(vec3(0.3, 0.27, 0.24), vec3(0.44, 0.37, 0.3), noise3(N0 * 5.0 + hitH * 7.0));
+            sc = rc * (smoothstep(-0.1, 0.6, dot(N, L)) * 1.3 + 0.02) * (1.0 + craters(N0 * 4.0 + hitH * 30.0) * 0.6);
         }
         hitCol = mix(col, sc, hitFade);
     }
@@ -462,8 +548,161 @@ void main() {
     gl_FragColor = vec4(col, 1.0);
 }`;
 
+    /* The distant sky (Milky Way, emission nebulae, galaxies and a haze of faint stars) only depends on
+       which way you look, so it's painted once into a cube map while the black hole forms. That lets it
+       carry far more detail than could ever be drawn live, and makes every frame after the bang cheaper. */
+    const SKY = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uNoise;
+uniform vec3  uSeed;
+uniform float uFace;
+uniform float uSize;
+
+float sq(float x) { return x * x; }
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec3 hash33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+float noise3(vec3 x) {
+    vec3 p = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    vec2 uv = (p.xy + vec2(37.0, 17.0) * p.z) + f.xy;
+    vec2 rg = texture2D(uNoise, (uv + 0.5) / 256.0).yx;
+    return mix(rg.x, rg.y, f.z);
+}
+float fbm4(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * noise3(p); p = p * 2.02 + vec3(3.1, 1.7, 5.3); a *= 0.5; } return s / 0.9375; }
+float fbm6(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 6; i++) { s += a * noise3(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s / 0.984375; }
+float ridge5(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * (1.0 - abs(noise3(p) * 2.0 - 1.0)); p = p * 2.03 + vec3(1.3, 7.1, 2.9); a *= 0.5; } return s / 0.96875; }
+vec3 hueShift(vec3 c, float a) { const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
+
+// the direction each texel of each cube face looks along (the standard GL cube map layout)
+vec3 faceDir(vec2 c) {
+    float u = c.x, v = c.y;
+    if (uFace < 0.5) return vec3(1.0, -v, -u);
+    if (uFace < 1.5) return vec3(-1.0, -v, u);
+    if (uFace < 2.5) return vec3(u, 1.0, v);
+    if (uFace < 3.5) return vec3(u, -1.0, -v);
+    if (uFace < 4.5) return vec3(u, -v, 1.0);
+    return vec3(-u, -v, -1.0);
+}
+
+// our galaxy seen from inside: a band of star clouds, a warm glowing heart, torn by lanes of dust
+vec4 milky(vec3 d) {
+    vec3 n = normalize(vec3(0.25, 1.0, 0.35) + (uSeed - 0.5) * 0.6);
+    vec3 e1 = normalize(cross(n, vec3(0.31, 0.17, 0.93)));
+    vec3 e2 = cross(n, e1);
+    float ga = uSeed.y * 6.2832;
+    vec3 g = e1 * cos(ga) + e2 * sin(ga);
+    float b = dot(d, n);
+    float bb = b + (fbm4(d * 1.6 + uSeed * 7.0) - 0.5) * 0.16;
+    float toCore = max(dot(d, g), 0.0);
+    float thick = 0.1 + 0.08 * toCore;
+    float glow = exp(-sq(bb / (thick * 3.0)));
+    if (glow < 0.004) return vec4(0.0);
+    float band = exp(-sq(bb / thick));
+    float bulge = pow(toCore, 10.0) * exp(-bb * bb * 14.0);
+    float clouds = pow(fbm6(d * 5.0 + uSeed * 3.0), 2.2) * 2.2;
+    float knots = smoothstep(0.62, 0.85, fbm4(d * 18.0 + 4.0));
+    float lanes = smoothstep(0.7, 0.95, ridge5(d * 4.0 + uSeed * 11.0)) * exp(-sq((bb - 0.012) / (thick * 0.6)));
+    float patches = smoothstep(0.5, 0.75, fbm4(d * 7.0 + 9.0)) * band;
+    float absorb = exp(-(lanes * 2.8 + patches * 1.1));
+    vec3 cool = vec3(0.55, 0.66, 1.0), warm = vec3(1.0, 0.78, 0.52);
+    vec3 c = mix(cool, warm, clamp(toCore * 0.9 + clouds * 0.25 - 0.15, 0.0, 1.0));
+    vec3 light = c * (glow * 0.05 + band * (0.07 + 0.3 * clouds) + knots * band * 0.12) + warm * bulge * 0.7;
+    light *= absorb;
+    light += vec3(0.5, 0.18, 0.08) * lanes * (1.0 - lanes) * band * 0.14;          // light reddened at the dust's edges
+    light += vec3(1.0, 0.3, 0.45) * smoothstep(0.78, 0.92, fbm4(d * 26.0 + 17.0)) * band * absorb * 0.28;   // star-forming knots
+    return vec4(light, band * absorb);
+}
+
+// glowing clouds of gas: teal cores, red edges, golden streaks, bright filaments and dark dust
+vec4 nebulae(vec3 d) {
+    vec3 acc = vec3(0.0);
+    float T = 1.0;
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        vec3 h = hash33(uSeed * 17.0 + fi * 3.31);
+        vec3 c = normalize(h * 2.0 - 1.0 + vec3(0.0, 0.0, 0.001));
+        float size = 0.24 + 0.24 * h.x;
+        float cd = dot(d, c);
+        if (cd < 0.3) continue;
+        float r = sqrt(max(2.0 * (1.0 - cd), 0.0)) / size;
+        if (r > 1.6) continue;
+        vec3 p = d * (1.6 / size) + h * 20.0;
+        vec3 w = vec3(fbm4(p), fbm4(p + vec3(5.2, 1.3, 2.8)), fbm4(p + vec3(9.7, 4.1, 7.3)));
+        vec3 q = p + (w - 0.5) * 2.6;
+        float f = fbm6(q);
+        float mask = smoothstep(1.25, 0.2, r + (f - 0.5) * 1.1);
+        if (mask <= 0.0) continue;
+        float gas = smoothstep(0.38, 0.8, f) * mask;
+        float fil = pow(ridge5(q * 1.7 + 3.0), 5.0) * mask;
+        float k = fbm4(q * 0.7 + 11.0);
+        vec3 col = mix(vec3(0.12, 0.78, 0.85), vec3(1.0, 0.22, 0.32), smoothstep(0.38, 0.62, k + (r - 0.5) * 0.3));
+        col = mix(col, vec3(1.0, 0.62, 0.22), smoothstep(0.6, 0.78, k) * 0.55);
+        col = hueShift(col, (h.y - 0.5) * 1.2);
+        vec3 em = col * (gas * 0.2 + fil * 0.75) + vec3(0.8, 0.9, 1.0) * exp(-r * r * 5.0) * gas * 0.2;
+        float dust = smoothstep(0.52, 0.7, fbm6(q * 1.3 + 21.0)) * mask;
+        acc *= 1.0 - dust * 0.6;
+        acc += em * (1.0 - dust * 0.85) + col * dust * (1.0 - dust) * 4.0 * fil * 0.3;
+        T *= 1.0 - dust * 0.75;
+    }
+    return vec4(acc, T);
+}
+
+// far-off spiral galaxies, one of them closer and grander than the rest
+vec3 galaxies(vec3 d) {
+    vec3 col = vec3(0.0);
+    for (int i = 0; i < 6; i++) {
+        float fi = float(i);
+        vec3 h = hash33(uSeed * 13.0 + fi * 7.1);
+        vec3 g = normalize(h * 2.0 - 1.0 + vec3(0.0, 0.0, 0.001));
+        float size = (0.025 + 0.05 * h.z * h.z) * (i == 0 ? 2.4 : 1.0);
+        float cg = dot(d, g);
+        if (cg < 1.0 - sq(size * 2.2) * 0.5) continue;
+        vec3 n = normalize(hash33(h * 5.0 + 1.3) - 0.5);
+        vec3 e1 = normalize(cross(n, g)), e2 = cross(g, e1);
+        vec2 q = vec2(dot(d, e1), dot(d, e2));
+        q.y /= 0.25 + 0.75 * h.y;
+        float r = length(q) / size, th = atan(q.y, q.x);
+        float twist = 4.0 + 2.0 * h.x;
+        float ph = 2.0 * th - log(r + 0.03) * twist + fi * 2.0;
+        float clump = fbm4(vec3(q / size * 6.0, fi * 3.0));
+        float arms = pow(0.5 + 0.5 * cos(ph), 3.0) * (0.5 + clump);
+        float disk = exp(-r * 3.0) * (0.2 + 0.9 * arms * smoothstep(0.05, 0.3, r));
+        float lane = pow(0.5 + 0.5 * cos(ph + 0.7), 6.0) * smoothstep(0.08, 0.25, r) * exp(-r * 1.5);
+        float core = exp(-r * r * 60.0);
+        vec3 armCol = mix(vec3(0.5, 0.62, 1.0), vec3(1.0, 0.35, 0.6), smoothstep(0.68, 0.85, clump) * arms);
+        col += armCol * disk * 0.55 * (1.0 - lane * 0.75) + vec3(1.0, 0.82, 0.55) * (core * 1.3 + exp(-r * 6.0) * 0.12);
+    }
+    return col;
+}
+
+// a haze of faint stars, thicker along the Milky Way
+vec3 starHaze(vec2 uv, float dens) {
+    vec2 px = floor(uv * uSize);
+    // two rounds of hashing so the stars never fall into rows
+    vec3 h3 = hash33(vec3(px * 0.7131 + 0.5, uFace * 13.7 + uSeed.z * 17.0));
+    h3 = hash33(h3 * 311.7 + px.yxy * 0.0137);
+    float th = 0.986 - dens * 0.05;
+    if (h3.x < th) return vec3(0.0);
+    float b = pow((h3.x - th) / (1.0 - th), 3.0);
+    return mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.8, 0.6), h3.y) * b * 0.45;
+}
+
+void main() {
+    vec3 d = normalize(faceDir(vUv * 2.0 - 1.0));
+    vec4 mw = milky(d);
+    vec4 nb = nebulae(d);
+    float tint = fbm4(d * 1.3 + uSeed * 5.0);
+    vec3 col = mix(vec3(0.004, 0.006, 0.02), vec3(0.016, 0.004, 0.018), tint) * tint * 1.5;
+    col += mw.rgb + galaxies(d) + starHaze(vUv, mw.a);
+    col = col * nb.a + nb.rgb;
+    gl_FragColor = vec4(sqrt(clamp(col * 0.5, 0.0, 1.0)), 1.0);    // stored with a curve so the dark stays smooth
+}`;
+
     let ready = Promise.resolve(false);
     let canvas, gl, prog, U = {}, frameTex, noiseTex, ok = false, scale = 1;
+    let skyProg = null, SU = {}, skyTex = null, skyFb = null, skySize = 0, skyOk = false;
+    const sky = { face: 0, row: 0, done: true };
     let S = null;                       // the running show
     const cam = { pos: [0, 0, 0], yaw: 0, pitch: 0, yawV: 0, pitchV: 0, speed: 0, boost: 0 };
     const aim = { x: 0.5, y: 0.5, on: false };
@@ -499,7 +738,9 @@ void main() {
         gl = c.getContext('webgl', { antialias: false }) || c.getContext('experimental-webgl');
         if (!gl) return false;
         prog = compile(VERT, FRAG);
+        skyProg = compile(VERT, SKY);
         makeTextures();
+        makeSky();
         const buf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -507,15 +748,27 @@ void main() {
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         const ext = gl.getExtension('KHR_parallel_shader_compile');
         ready = new Promise(res => {
-            const poll = () => { if (!ext || gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) res(); else setTimeout(poll, 25); };
+            const done = p => !ext || gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR);
+            const poll = () => { if (done(prog) && done(skyProg)) res(); else setTimeout(poll, 25); };
             poll();
         }).then(() => {
             if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
                 console.warn('Chaos Matters: space shader failed', gl.getProgramInfoLog(prog), prog._sh.map(s => gl.getShaderInfoLog(s)).join(' '));
                 return false;
             }
+            // if the sky painter won't build, the universe falls back to drawing its sky live
+            if (!gl.getProgramParameter(skyProg, gl.LINK_STATUS)) {
+                console.warn('Chaos Matters: sky shader failed', skyProg._sh.map(s => gl.getShaderInfoLog(s)).join(' '));
+                skyOk = false;
+            } else {
+                ['uNoise', 'uSeed', 'uFace', 'uSize'].forEach(n => SU[n] = gl.getUniformLocation(skyProg, n));
+            }
             gl.useProgram(prog);
             locate();
+            // each sampler gets its own unit straight away (a 2D and a cube texture can't share one, even in the warm-up draw)
+            gl.uniform1i(U.uNoise, 0); gl.uniform1i(U.uFrame, 1); gl.uniform1i(U.uSky, 2);
+            gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
+            gl.activeTexture(gl.TEXTURE0);
             ok = true;
             return true;
         });
@@ -525,7 +778,51 @@ void main() {
 
     function locate() {
         ['uNoise', 'uFrame', 'uRes', 'uTime', 'uMode', 'uHole', 'uRs', 'uPull', 'uSwirl', 'uSwirlV', 'uDisk', 'uBall', 'uStrobe', 'uBang',
-         'uCam', 'uRot', 'uSeed', 'uSpawn', 'uPl', 'uPq', 'uRing', 'uRingB', 'uMoon', 'uSun', 'uSunC', 'uRock', 'uAura', 'uVhs', 'uRoll', 'uStatic'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+         'uCam', 'uRot', 'uSeed', 'uSpawn', 'uPl', 'uPq', 'uRing', 'uRingB', 'uMoon', 'uSun', 'uSunC', 'uRock', 'uAura', 'uVhs', 'uRoll', 'uStatic',
+         'uSky', 'uSkyOn'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    }
+
+    /* the sky's cube map: 1024 a side (512 on smaller devices), painted in slices so no frame stalls */
+    function makeSky() {
+        const max = gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE) || 512;
+        const small = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
+        skySize = Math.min(max, small ? 512 : 1024);
+        skyTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
+        for (let i = 0; i < 6; i++) gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA, skySize, skySize, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        skyFb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, skyFb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X, skyTex, 0);
+        skyOk = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    // paint up to 'rows' rows of the sky, carrying on from where the last call stopped
+    function bakeSky(rows) {
+        if (!skyOk || sky.done || !SU.uFace) return;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, skyFb);
+        gl.useProgram(skyProg);
+        gl.viewport(0, 0, skySize, skySize);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noiseTex);
+        gl.uniform1i(SU.uNoise, 0);
+        gl.uniform3f(SU.uSeed, S.seed[0], S.seed[1], S.seed[2]);
+        gl.uniform1f(SU.uSize, skySize);
+        while (rows > 0 && !sky.done) {
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + sky.face, skyTex, 0);
+            const n = Math.min(rows, skySize - sky.row);
+            gl.scissor(0, sky.row, skySize, n);
+            gl.uniform1f(SU.uFace, sky.face);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            sky.row += n; rows -= n;
+            if (sky.row >= skySize) { sky.row = 0; if (++sky.face >= 6) sky.done = true; }
+        }
+        gl.disable(gl.SCISSOR_TEST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
     function makeTextures() {
@@ -575,6 +872,7 @@ void main() {
               rewind: null, roll: 0, seed: [Math.random(), Math.random(), Math.random()], captured: false };
         cam.pos = [Math.random() * 400 - 200, Math.random() * 60 - 30, Math.random() * 400 - 200];
         S.spawn = cam.pos.slice();
+        sky.face = 0; sky.row = 0; sky.done = !skyOk;     // a fresh sky for this visit's universe
         cam.yaw = Math.random() * Math.PI * 2; cam.pitch = 0; cam.yawV = cam.pitchV = 0; cam.boost = 0;
         aim.on = false;
     }
@@ -598,6 +896,9 @@ void main() {
         if (!S) return null;
         S.t += dt;
         const t = S.t, o = S.opts;
+        // paint the sky a slice at a time behind the black hole (done in about 80 frames); if a slow device
+        // hasn't finished by the bang, the rest is painted right then
+        if (!sky.done) bakeSky(S.t >= K.bang ? 1e9 : Math.ceil(skySize * 6 / 80));
         const out = { t, calm: smooth(0, K.calm, t), hole: holeUv(t), rs: 0, consumed: false, explore: false };
 
         if (!S.captured && t >= K.form) {
@@ -741,8 +1042,11 @@ void main() {
         gl.useProgram(prog);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noiseTex);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, frameTex);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
         gl.uniform1i(U.uNoise, 0);
         gl.uniform1i(U.uFrame, 1);
+        gl.uniform1i(U.uSky, 2);
+        gl.uniform1f(U.uSkyOn, skyOk && sky.done ? 1 : 0);
         gl.uniform2f(U.uRes, canvas.width, canvas.height);
         gl.uniform1f(U.uTime, u.t);
         gl.uniform1f(U.uMode, S.mode);
@@ -811,5 +1115,6 @@ void main() {
         addEventListener('resize', () => { if (S) resize(); });
     }
 
+    if (/[?&]debug/.test(location.search)) window.SpaceDebug = { cam, bodies, aim, get S() { return S; } };   // for testing only
     return { init, warm, setQuality, get ready() { return ready; }, start, step, rewind, stop, capture, K, get active() { return !!S; }, get ok() { return ok; } };
 })();
