@@ -1385,6 +1385,8 @@ void main() {
         S.jump = { id, t: 0, dur: 2.6 + Math.min(4, Math.max(0, Math.log10(dist0 + 1) * 0.75)), from: cam.pos.slice(), v0: sub(cam.pos, g.pos),
                    yaw0: cam.yaw, pitch0: cam.pitch, dist0, k: Math.min(14, Math.max(1.5, Math.log(dist0 / (g.stand * 0.3)))) };
         cam.yawV = cam.pitchV = 0; cam.boost = 0;
+        ctl.id = null; ctl.flying = false; ctl.speed = 0;
+        if (ui.hold) ui.hold.hidden = true;
         Sound.select && Sound.select();
     }
     const angLerp = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
@@ -1451,27 +1453,9 @@ void main() {
             updateBodies(t);
             if (S.jump) stepJump(dt);
             else {
-                // drifting: forward always, steered gently toward wherever the pointer rests
-                if (aim.on && !drag) {
-                    const ax = (aim.x - 0.5) * 2, ay = (aim.y - 0.5) * 2;
-                    const dz = v => Math.sign(v) * Math.max(0, Math.abs(v) - 0.12);   // a calm centre
-                    cam.yawV += (dz(ax) * 0.32 - cam.yawV) * Math.min(1, dt * 1.5);
-                    cam.pitchV += (dz(ay) * 0.22 - cam.pitchV) * Math.min(1, dt * 1.5);
-                } else if (!drag) {
-                    cam.yawV *= 1 - Math.min(1, dt * 0.8);
-                    cam.pitchV *= 1 - Math.min(1, dt * 0.8);
-                }
-                cam.yaw += cam.yawV * dt;
-                cam.pitch = Math.max(-1.2, Math.min(1.2, cam.pitch + cam.pitchV * dt));
-                cam.boost *= 1 - Math.min(1, dt * 0.7);
-                const ns = nearestSurface();
-                const pace = Math.min(60, Math.max(0.5, ns.d * 0.05));
-                const speed = pace * (1 + cam.boost * 0.35) + 3 * Math.exp(-Math.max(bang, 0) * 1.1);
-                const f = forward();
-                cam.pos = add(cam.pos, mul(f, speed * dt));
-                keepOut();
+                fly(dt);
             }
-            if (t >= K.explore && S.rewind == null) { if (ui.root.hidden) ui.root.hidden = false; }
+            if (t >= K.explore && S.rewind == null && ui.root.hidden) { ui.root.hidden = false; showHint(); }
             updateLabel(dt);
         }
 
@@ -1622,6 +1606,16 @@ void main() {
             </div>`;
         document.body.appendChild(root);
         ui.root = root;
+        // the hold ring and the first-visit hint sit outside the menu so they never block it
+        const hold = document.createElement('div');
+        hold.className = 'sp-hold'; hold.hidden = true; hold.setAttribute('aria-hidden', 'true');
+        hold.innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" class="sp-hold-bg"/><circle cx="32" cy="32" r="28" class="sp-hold-arc"/></svg><span></span>';
+        document.body.appendChild(hold);
+        ui.hold = hold; ui.holdArc = hold.querySelector('.sp-hold-arc'); ui.holdTxt = hold.querySelector('span');
+        const hint = document.createElement('p');
+        hint.className = 'sp-hint'; hint.setAttribute('aria-live', 'polite');
+        document.body.appendChild(hint);
+        ui.hint = hint;
         ui.label = root.querySelector('.sp-label'); ui.name = root.querySelector('.sp-name'); ui.fact = root.querySelector('.sp-fact');
         ui.btn = root.querySelector('.sp-dest-btn'); ui.panel = root.querySelector('.sp-dest');
         let far = false;
@@ -1682,43 +1676,120 @@ void main() {
     }
 
     function rewind() {
-        if (S && S.rewind == null) { S.rewind = S.t; S.jump = null; S.warp = 0; ui.root.hidden = true; closeDest(); }
+        if (S && S.rewind == null) { S.rewind = S.t; S.jump = null; S.warp = 0; ui.root.hidden = true; closeDest(); ctl.id = null; ctl.flying = false; ctl.speed = 0; ui.hold.hidden = true; hideHint(); }
     }
 
     function stop() {
         S = null;
         canvas.classList.remove('on');
-        if (ui.root) { ui.root.hidden = true; closeDest(); ui.label.classList.remove('on'); }
+        if (ui.root) { ui.root.hidden = true; closeDest(); ui.label.classList.remove('on'); ui.hold.hidden = true; hideHint(); }
+        ctl.id = null; ctl.flying = false; ctl.speed = 0;
     }
 
     /* pointer: the mouse steers by resting; a finger swipes to look and fly */
+    /* ---------- flying ----------
+       Drag (or swipe) to look around: you stay put. Hold still for a moment and the ring around your finger fills;
+       then you fly. While holding, slide up to go faster and down to slow down; slide sideways to steer.
+       Let go and you glide to a stop. On a keyboard: W to fly (Shift for faster), A/D or arrows to turn. */
+    const HOLD = 1.8, STILL = 14;
+    const ctl = { id: null, x: 0, y: 0, lx: 0, ly: 0, ax: 0, ay: 0, still: 0, flying: false, fx: 0, fy: 0, mult: 1, turn: 0, speed: 0, mouse: false };
+    const keys = {};
+    function fly(dt) {
+        const now = performance.now();
+        // the charge: holding still long enough starts the flight
+        if (ctl.id != null && !ctl.flying && now - ctl.still >= HOLD * 1000) {
+            ctl.flying = true; ctl.fx = ctl.x; ctl.fy = ctl.y; ctl.mult = 1; ctl.turn = 0;
+            Sound.select && Sound.select();
+            flownOnce = true; hideHint();
+        }
+        // the keyboard flies too
+        const kFly = keys.KeyW || keys.ShiftW;
+        const kTurn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+        const kLook = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+        cam.yaw += kTurn * 0.9 * dt;
+        cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + kLook * 0.7 * dt));
+        if (ctl.flying) cam.yaw -= ctl.turn * 1.1 * dt;
+        const ns = nearestSurface();
+        const pace = Math.min(60, Math.max(0.5, ns.d * 0.05));          // slower near worlds, quicker through empty space
+        const mult = ctl.flying ? ctl.mult : kFly ? (keys.Shift ? 6 : 2.5) : 0;
+        const target = pace * mult;
+        ctl.speed += (target - ctl.speed) * Math.min(1, dt * (target > ctl.speed ? 2.2 : 6));     // ease in; let go and glide to a quick stop
+        if (target === 0 && ctl.speed < Math.max(0.02, pace * 0.03)) ctl.speed = 0;
+        if (ctl.speed > 0) { cam.pos = add(cam.pos, mul(forward(), ctl.speed * dt)); keepOut(); }
+        drawHold(now);
+    }
+
+    // the ring under your finger: fills while charging, glows with your speed while flying
+    function drawHold(now) {
+        const r = ui.hold;
+        if (!r) return;
+        const showCharge = ctl.id != null && !ctl.flying && now - ctl.still > 250;
+        if (!showCharge && !ctl.flying) { if (!r.hidden) r.hidden = true; return; }
+        r.hidden = false;
+        r.style.transform = `translate3d(${ctl.x}px, ${ctl.y}px, 0)`;
+        const k = ctl.flying ? 1 : Math.min(1, (now - ctl.still - 250) / (HOLD * 1000 - 250));
+        ui.holdArc.style.strokeDashoffset = (1 - k) * 176;
+        r.classList.toggle('fly', ctl.flying);
+        ui.holdTxt.textContent = ctl.flying ? '\u00D7' + ctl.mult.toFixed(1) : '';
+    }
+
+    function canSteer(e) {
+        return S && S.mode === 1 && S.t >= K.explore && S.rewind == null && !S.jump && !(e.target.closest && (e.target.closest('button') || e.target.closest('.sp-ui')));
+    }
     function wire() {
         addEventListener('pointermove', e => {
-            // resting on the menu shouldn't steer the ship
-            if (e.target.closest && e.target.closest('.sp-ui')) { aim.on = false; return; }
-            aim.x = e.clientX / innerWidth; aim.y = 1 - e.clientY / innerHeight; aim.on = true;
-            if (drag && S && S.mode === 1 && !S.jump) {
-                const dx = e.clientX - drag.x, dy = e.clientY - drag.y, now = performance.now();
-                const dtm = Math.max(16, now - drag.at) / 1000;
-                cam.yaw -= dx * 0.004;
-                cam.pitch = Math.max(-1.2, Math.min(1.2, cam.pitch + dy * 0.003));
-                cam.boost = Math.min(14, cam.boost + Math.hypot(dx, dy) / dtm * 0.004);   // a quick swipe flies you forward
-                drag.x = e.clientX; drag.y = e.clientY; drag.at = now;
+            if (e.target.closest && e.target.closest('.sp-ui')) { aim.on = false; } else { aim.x = e.clientX / innerWidth; aim.y = 1 - e.clientY / innerHeight; aim.on = true; }
+            if (ctl.id !== e.pointerId) return;
+            const dx = e.clientX - ctl.lx, dy = e.clientY - ctl.ly;
+            ctl.lx = ctl.x = e.clientX; ctl.ly = ctl.y = e.clientY;
+            if (!ctl.flying) {
+                // looking around: the sky follows your finger
+                const k = ctl.mouse ? 0.0032 : 0.0042;
+                cam.yaw -= dx * k;
+                cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + dy * k * 0.8));
+                // any real movement restarts the charge, so swiping never sends you off by accident
+                if (Math.hypot(e.clientX - ctl.ax, e.clientY - ctl.ay) > STILL) { ctl.ax = e.clientX; ctl.ay = e.clientY; ctl.still = performance.now(); }
+            } else {
+                // flying: up is faster, down is slower, sideways steers
+                const up = (ctl.fy - e.clientY) / innerHeight;
+                ctl.mult = up >= 0 ? Math.min(8, 1 + up * 20) : Math.max(0.15, 1 + up * 3);
+                ctl.turn = Math.max(-1, Math.min(1, (e.clientX - ctl.fx) / (innerWidth * 0.3)));
             }
         });
         addEventListener('pointerdown', e => {
-            if (!S || S.mode !== 1 || e.pointerType === 'mouse' || e.target.closest('button') || e.target.closest('.sp-ui')) return;
-            drag = { x: e.clientX, y: e.clientY, at: performance.now() };
-            cam.yawV = cam.pitchV = 0;
+            if (!canSteer(e) || ctl.id != null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            ctl.id = e.pointerId; ctl.mouse = e.pointerType === 'mouse';
+            ctl.x = ctl.lx = ctl.ax = e.clientX; ctl.y = ctl.ly = ctl.ay = e.clientY;
+            ctl.still = performance.now(); ctl.flying = false;
             closeDest();
         });
-        const end = () => { drag = null; };
+        const end = e => { if (e.pointerId !== ctl.id) return; ctl.id = null; ctl.flying = false; ctl.turn = 0; };
         addEventListener('pointerup', end);
         addEventListener('pointercancel', end);
         addEventListener('pointerleave', () => { aim.on = false; });
+        addEventListener('blur', () => { ctl.id = null; ctl.flying = false; for (const k in keys) keys[k] = false; });
+        addEventListener('keydown', e => {
+            if (!S || S.mode !== 1 || e.target.closest && e.target.closest('input, textarea')) return;
+            if (['KeyW', 'KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) { keys[e.code] = true; e.preventDefault(); if (e.code === 'KeyW') { flownOnce = true; hideHint(); } }
+            keys.Shift = e.shiftKey;
+        });
+        addEventListener('keyup', e => { keys[e.code] = false; keys.Shift = e.shiftKey; });
         addEventListener('resize', () => { if (S) resize(); });
     }
 
-    if (/[?&]debug/.test(location.search)) window.SpaceDebug = { cam, bodies, byId, aim, jumpTo, goal, maps, get S() { return S; } };   // for testing only
+    // a one-line hint the first time you arrive, gone once you've flown
+    let hintTimer = 0, flownOnce = false;
+    function showHint() {
+        if (flownOnce || !ui.hint) return;
+        const touch = matchMedia('(hover: none)').matches;
+        ui.hint.textContent = touch ? 'Swipe to look around \u00B7 Hold still to fly \u00B7 Slide up to speed up \u00B7 Let go to stop'
+                                    : 'Drag to look around \u00B7 Hold still to fly \u00B7 Drag up to speed up \u00B7 Let go to stop \u00B7 or W, A, D';
+        ui.hint.classList.add('on');
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(hideHint, 9000);
+    }
+    function hideHint() { if (ui.hint) ui.hint.classList.remove('on'); }
+
+    if (/[?&]debug/.test(location.search)) window.SpaceDebug = { cam, bodies, byId, aim, jumpTo, goal, maps, ctl, get S() { return S; } };   // for testing only
     return { init, warm, setQuality, get ready() { return ready; }, start, step, rewind, stop, capture, K, get active() { return !!S; }, get ok() { return ok; } };
 })();
