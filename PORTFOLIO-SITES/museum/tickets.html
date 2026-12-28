@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tickets — Ashwood Museum</title>
+<meta name="description" content="Buy timed-entry tickets to the Ashwood Museum of Art & History.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 44'%3E%3Cpath d='M2 43V17C2 9 9 3 17 1c8 2 15 8 15 16v26z' fill='%2313261D' stroke='%23E2BF62' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.page-hero { padding-bottom: 110px; }
+.tk-wrap { max-width: 920px; margin: 0 auto; padding: 70px 0 120px; }
+
+.tk-step { background: #FFFDF8; border: 1px solid var(--line); border-radius: 2px; padding: 48px 56px; text-align: center; transition: opacity 0.3s; box-shadow: 0 10px 30px rgba(19,38,29,0.05); }
+.tk-step + .tk-step, .tk-summary { margin-top: 26px; }
+.tk-step.locked { opacity: 0.45; pointer-events: none; }
+.tk-step-head { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 30px; }
+.tk-num { font-family: var(--font-label); font-weight: 700; font-size: 15px; letter-spacing: 3px; line-height: 1; color: var(--gold-deep); }
+.tk-step h2 { font-size: 42px; }
+.tk-hint { color: var(--ink-faint); font-size: 17.5px; width: 100%; }
+
+.cal-head { display: flex; align-items: center; justify-content: center; gap: 34px; margin-bottom: 18px; }
+.cal-head strong { font-family: var(--font-display); font-weight: 600; font-size: 28px; min-width: 220px; }
+.cal-nav {
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 20px; color: var(--forest);
+}
+.cal-nav:hover:not(:disabled) { background: var(--forest); color: var(--marble); }
+.cal-nav:disabled { opacity: 0.3; cursor: default; }
+.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; max-width: 700px; margin: 0 auto; }
+.cal-dow { text-align: center; font-family: var(--font-label); font-size: 12px; font-weight: 600; letter-spacing: 1px; color: var(--ink-faint); padding-bottom: 8px; }
+.cal-day {
+    height: 68px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: var(--marble);
+    font-family: var(--font-body);
+    font-size: 19px;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.cal-day:hover:not(:disabled) { border-color: var(--forest); }
+.cal-day:disabled { background: transparent; border-color: transparent; color: #B9BFB9; cursor: default; }
+.cal-day.closed:disabled { text-decoration: line-through; }
+.cal-day.today { border-color: var(--gold); }
+.cal-day.selected { background: var(--forest); border-color: var(--forest); color: var(--marble); }
+.cal-key { display: flex; justify-content: center; gap: 24px; margin-top: 18px; font-size: 15px; color: var(--ink-faint); flex-wrap: wrap; }
+
+.slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.slot {
+    flex: 0 0 128px;
+    padding: 16px 8px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: var(--marble);
+    font-family: var(--font-body);
+    font-size: 18px;
+    cursor: pointer;
+}
+.slot:hover { border-color: var(--forest); }
+.slot.selected { background: var(--forest); border-color: var(--forest); color: var(--marble); }
+
+#tkTypes { max-width: 640px; margin: 0 auto; }
+.tk-type { display: grid; grid-template-columns: 1fr 90px auto; gap: 24px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.tk-type:first-child { padding-top: 0; }
+.tk-type strong { font-weight: 500; font-size: 21px; display: block; }
+.tk-type span { font-size: 15.5px; color: var(--ink-faint); }
+.tk-type b { font-family: var(--font-display); font-weight: 600; font-size: 24px; color: var(--forest-deep); text-align: right; }
+.stepper { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; }
+.stepper button {
+    width: 46px; height: 46px; border: 0; background: transparent; cursor: pointer; font-size: 22px; color: var(--forest); border-radius: 50%;
+}
+.stepper button:hover:not(:disabled) { background: var(--moss-soft); }
+.stepper button:disabled { color: #C2C7C2; cursor: default; }
+.stepper output { min-width: 32px; text-align: center; font-size: 19px; }
+
+.tk-form { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 700px; margin: 0 auto; }
+.tk-form .field { align-items: center; }
+.tk-form .field input { text-align: center; font-size: 18px; padding: 16px; }
+.pay-fields { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 20px; grid-column: 1 / -1; margin-top: 10px; padding-top: 28px; border-top: 1px solid var(--line); }
+.pay-fields .pay-title { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pay-fields .pay-title span { font-size: 14.5px; color: var(--ink-faint); }
+.demo-note { grid-column: 1 / -1; font-size: 14.5px; color: var(--ink-faint); background: var(--marble-2); padding: 12px 14px; border-radius: 2px; }
+
+/* subtotal: the last step, after the form */
+.tk-summary { background: var(--forest); color: var(--marble); border-radius: 2px; padding: 48px 56px; text-align: center; }
+.tk-summary h3 { color: var(--marble); font-size: 42px; margin-top: 6px; }
+.tk-summary .sum-row, .tk-summary .sum-lines, .tk-summary .sum-total { max-width: 520px; margin-left: auto; margin-right: auto; }
+.sum-row { display: flex; justify-content: space-between; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line-light); font-size: 18px; }
+.tk-summary .sum-row:first-of-type { margin-top: 22px; }
+.sum-row span:first-child { font-family: var(--font-label); font-size: 11.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--gold-bright); padding-top: 4px; }
+.sum-lines { list-style: none; margin-top: 14px; padding: 0; }
+.sum-lines li { display: flex; justify-content: space-between; padding: 6px 0; font-size: 18px; }
+.sum-lines li.muted { color: rgba(247,243,234,0.55); justify-content: center; }
+.sum-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; padding-top: 18px; border-top: 1px solid rgba(201,162,74,0.5); }
+.sum-total span { font-family: var(--font-label); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+.sum-total strong { font-family: var(--font-heading); font-variation-settings: 'opsz' 14; font-weight: 700; font-size: 52px; color: var(--gold-bright); }
+.sum-note { margin-top: 14px; font-size: 16px; color: var(--sea-glass); min-height: 22px; }
+.tk-pay { width: 100%; max-width: 520px; margin-top: 18px; padding: 20px; font-size: 14.5px; }
+.tk-pay:disabled { opacity: 0.4; }
+.sum-incl { margin: 18px auto 0; max-width: 520px; font-size: 15px; color: rgba(247,243,234,0.7); }
+
+/* ── Confirmation ── */
+.tk-confirm { max-width: 720px; margin: 70px auto 130px; background: #FFFDF8; border: 1px solid var(--line); border-top: 6px solid var(--gold); padding: 50px; text-align: center; box-shadow: var(--shadow); }
+.tk-confirm h2 { font-size: 54px; margin-top: 10px; }
+.tk-confirm .when { font-family: var(--font-display); font-weight: 600; font-size: 24px; margin-top: 10px; }
+.conf-body { display: grid; grid-template-columns: 180px 1fr; gap: 36px; text-align: left; margin-top: 34px; padding-top: 30px; border-top: 1px solid var(--line); align-items: center; }
+.conf-code { width: 180px; height: 180px; border: 1px solid var(--line); padding: 8px; background: #fff; }
+.conf-code svg { width: 100%; height: 100%; display: block; }
+.conf-body .order { font-family: var(--font-label); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink-faint); }
+.conf-body .order strong { color: var(--forest-deep); font-size: 15px; }
+.conf-body ul { list-style: none; padding: 0; margin: 14px 0; }
+.conf-body li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.conf-total { font-family: var(--font-display); font-weight: 600; font-size: 22px; }
+.tk-confirm .sent { margin-top: 26px; color: var(--ink-soft); }
+.tk-confirm .btns { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+
+@media (max-width: 640px) {
+    .tk-wrap { padding: 40px 0 90px; }
+    .tk-step, .tk-summary { padding: 30px 18px; }
+    .tk-step h2, .tk-summary h3 { font-size: 32px; }
+    .cal-head { gap: 14px; }
+    .cal-head strong { font-size: 22px; min-width: 0; }
+    .calendar { gap: 4px; }
+    .cal-day { height: 46px; font-size: 16px; }
+    .slot { flex-basis: calc(33.333% - 8px); font-size: 16px; padding: 14px 4px; }
+    .tk-type { grid-template-columns: 1fr auto; gap: 6px 14px; }
+    .tk-type b { grid-row: 2; text-align: left; font-size: 20px; }
+    .tk-type .stepper { grid-row: 1 / 3; grid-column: 2; }
+    .tk-form, .pay-fields { grid-template-columns: 1fr 1fr; }
+    .tk-form .field-name, .tk-form .field-email, .pay-fields .field-card, .pay-fields .field-zip { grid-column: 1 / -1; }
+    .sum-total strong { font-size: 42px; }
+    .tk-confirm { padding: 34px 20px; margin: 40px 0 90px; }
+    .tk-confirm h2 { font-size: 42px; }
+    .conf-body { grid-template-columns: 1fr; justify-items: center; }
+    .conf-body > div:last-child { width: 100%; }
+}
+</style>
+</head>
+<body data-page="visit">
+
+<header id="siteHeader"></header>
+
+<main>
+    <section class="page-hero">
+        <div class="container">
+            <span class="eyebrow light">Timed Entry</span>
+            <h1>Tickets</h1>
+            <p>Choose a day and an entry time. Tickets include every exhibition, and you can stay until closing.</p>
+        </div>
+        <div data-arcade></div>
+    </section>
+
+    <div class="container">
+        <div class="tk-wrap" id="tkBuilder">
+            <form id="tkForm" novalidate>
+                <div class="tk-step" id="tkStep1">
+                    <div class="tk-step-head"><span class="tk-num">I.</span><h2>Choose a Date</h2></div>
+                    <div class="cal-head">
+                        <button type="button" class="cal-nav" id="tkPrev" aria-label="Previous month">&larr;</button>
+                        <strong id="tkMonth" aria-live="polite"></strong>
+                        <button type="button" class="cal-nav" id="tkNext" aria-label="Next month">&rarr;</button>
+                    </div>
+                    <div class="calendar" id="tkCalendar"></div>
+                    <div class="cal-key"><span>Closed Wednesdays</span><span>Tickets available up to three months ahead</span></div>
+                </div>
+
+                <div class="tk-step locked" id="tkStep2">
+                    <div class="tk-step-head"><span class="tk-num">II.</span><h2>Entry Time</h2></div>
+                    <div class="slots" id="tkTimes"></div>
+                </div>
+
+                <div class="tk-step locked" id="tkStep3">
+                    <div class="tk-step-head"><span class="tk-num">III.</span><h2>Tickets</h2></div>
+                    <div id="tkTypes"></div>
+                </div>
+
+                <div class="tk-step locked" id="tkStep4">
+                    <div class="tk-step-head"><span class="tk-num">IV.</span><h2>Your Details</h2></div>
+                    <div class="tk-form">
+                        <div class="field field-name"><label for="tkName">Full Name</label><input type="text" id="tkName" autocomplete="name"><span class="err">Please enter your name.</span></div>
+                        <div class="field field-email"><label for="tkEmail">Email</label><input type="email" id="tkEmail" autocomplete="email"><span class="err">Please enter a valid email for your tickets.</span></div>
+                        <div class="pay-fields" id="tkPayFields">
+                            <div class="pay-title"><span class="eyebrow">Payment</span><span>Visa · Mastercard · Amex</span></div>
+                            <div class="field field-card"><label for="tkCard">Card Number</label><input type="text" id="tkCard" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456"><span class="err">Please check the card number.</span></div>
+                            <div class="field"><label for="tkExp">Expiry</label><input type="text" id="tkExp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM / YY"><span class="err">Invalid date.</span></div>
+                            <div class="field"><label for="tkCvc">CVC</label><input type="text" id="tkCvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123"><span class="err">3–4 digits.</span></div>
+                            <div class="field field-zip"><label for="tkZip">ZIP</label><input type="text" id="tkZip" autocomplete="postal-code"><span class="err">Required.</span></div>
+                            <p class="demo-note">Portfolio demo: no payment is taken. Try the test card 4242 4242 4242 4242 with any future expiry.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="tk-summary on-dark" aria-live="polite">
+                    <span class="eyebrow">Review Your Visit</span>
+                    <h3>Subtotal</h3>
+                    <div class="sum-row"><span>Date</span><span id="tkSumDate"></span></div>
+                    <div class="sum-row"><span>Entry</span><span id="tkSumTime"></span></div>
+                    <ul class="sum-lines" id="tkSumLines"></ul>
+                    <div class="sum-total"><span>Total</span><strong id="tkSumTotal">$0</strong></div>
+                    <p class="sum-note" id="tkSumNote"></p>
+                    <button type="submit" class="btn btn-gold tk-pay" id="tkPay" disabled>Pay</button>
+                    <p class="sum-incl">Includes all exhibitions and same-day re-entry. Members enter free; just bring your card.</p>
+                </div>
+            </form>
+        </div>
+
+        <div class="tk-confirm" id="tkConfirm" hidden>
+            <span class="eyebrow">Order Confirmed</span>
+            <h2>See You Soon</h2>
+            <p class="when" id="tkConfWhen"></p>
+            <div class="conf-body">
+                <div class="conf-code" id="tkConfCode"></div>
+                <div>
+                    <p class="order">Order <strong id="tkConfOrder"></strong></p>
+                    <ul id="tkConfLines"></ul>
+                    <p class="conf-total">Total paid: <span id="tkConfTotal"></span></p>
+                </div>
+            </div>
+            <p class="sent">Show this code at the Great Hall entrance. A copy has been sent to <strong id="tkConfEmail"></strong>.</p>
+            <div class="btns">
+                <a href="visit.html#floors" class="btn btn-forest">Floor Guide</a>
+                <a href="exhibitions.html" class="btn btn-line">What’s On</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer id="siteFooter"></footer>
+
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/script.js"></script>
+</body>
+</html>

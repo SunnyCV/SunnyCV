@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<title>About &amp; Contact — Brightlane Homes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+
+/* ── Intro: staff photo, then the quote, then the story (all centered) ── */
+.about-intro {
+    padding: 56px 0 24px;
+    text-align: center;
+    background:
+        radial-gradient(circle at 88% 8%, rgba(255,217,90,0.45) 0%, rgba(255,217,90,0) 28%),
+        linear-gradient(180deg, #CDEDFC 0%, #F2FAFF 55%, #FFFFFF 100%);
+}
+.centered { max-width: 760px; margin: 0 auto; text-align: center; }
+
+.staff-photo {
+    max-width: 980px;
+    margin: 0 auto 48px;
+    aspect-ratio: 21 / 9;
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+    background: var(--sky-soft);
+}
+.staff-photo svg, .staff-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.about-intro h1 { font-size: clamp(34px, 5vw, 54px); margin-top: 10px; }
+.about-intro .lead { color: var(--ink-soft); font-size: 18px; margin: 16px auto 0; max-width: 600px; }
+
+.story { padding: 64px 0 96px; }
+.story .divider-dot {
+    width: 56px; height: 4px;
+    border-radius: 4px;
+    margin: 0 auto 40px;
+    background: linear-gradient(90deg, var(--sky), var(--leaf), var(--sun));
+}
+.story h2 { font-size: clamp(28px, 3.6vw, 38px); margin: 10px 0 18px; }
+.story p { color: var(--ink-soft); font-size: 16.5px; margin: 0 auto 14px; max-width: 640px; }
+.story-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    max-width: 640px;
+    margin: 36px auto 0;
+}
+.story-stats div {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 20px 12px;
+    box-shadow: var(--shadow);
+}
+.story-stats strong { display: block; font-family: var(--font-display); font-size: 32px; color: var(--sky-deep); }
+.story-stats span { font-size: 14px; color: var(--ink-soft); }
+
+/* ── Team ── */
+.team { background: var(--cream); text-align: center; }
+.team .section-head { justify-content: center; text-align: center; }
+.team .section-head p { margin: 10px auto 0; }
+.team-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.team-card {
+    background: var(--white);
+    border-radius: 22px;
+    padding: 36px 28px 30px;
+    text-align: center;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.team-avatar {
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    overflow: hidden;
+    margin-bottom: 20px;
+    box-shadow: 0 0 0 6px var(--white), 0 0 0 9px var(--line);
+}
+.team-avatar svg, .team-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.team-card:nth-child(1) .team-avatar { background: linear-gradient(135deg, var(--sky), #8FD6F6); }
+.team-card:nth-child(2) .team-avatar { background: linear-gradient(135deg, var(--leaf), #9BE0B4); }
+.team-card:nth-child(3) .team-avatar { background: linear-gradient(135deg, var(--sun-deep), #FFDD7A); }
+.team-card h3 { font-size: 23px; }
+.team-role { display: block; font-size: 14px; font-weight: 700; color: var(--leaf-deep); margin-top: 4px; }
+.team-facts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }
+.team-facts span {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--sky-soft);
+    padding: 6px 12px;
+    border-radius: 999px;
+}
+.team-facts span:nth-child(2) { background: var(--sun-soft); }
+.team-card p { font-size: 14.5px; color: var(--ink-soft); line-height: 1.65; }
+
+/* ── Contact ── */
+.contact-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 48px;
+    align-items: start;
+}
+.contact-info h2 { font-size: clamp(28px, 3.6vw, 38px); margin: 10px 0 14px; }
+.contact-info > p { color: var(--ink-soft); margin-bottom: 28px; }
+.contact-item {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-bottom: 20px;
+}
+.contact-icon {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+.contact-item:nth-of-type(1) .contact-icon { background: var(--sky-soft); }
+.contact-item:nth-of-type(2) .contact-icon { background: var(--leaf-soft); }
+.contact-item:nth-of-type(3) .contact-icon { background: var(--sun-soft); }
+.contact-item:nth-of-type(4) .contact-icon { background: var(--sky-soft); }
+.contact-item strong { display: block; font-size: 15px; }
+.contact-item span { font-size: 14.5px; color: var(--ink-soft); }
+
+.contact-form {
+    background: var(--white);
+    border-radius: 22px;
+    box-shadow: var(--shadow-lg);
+    padding: 34px;
+    border-top: 6px solid var(--leaf);
+}
+.contact-form form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.contact-form .full { grid-column: 1 / -1; }
+.contact-form .btn { grid-column: 1 / -1; }
+
+.map {
+    position: relative;
+    margin-top: 56px;
+    height: 380px;
+    border-radius: 22px;
+    overflow: hidden;
+    background: #FBF8EE;
+    border: 1px solid rgba(28,49,68,0.08);
+    box-shadow: var(--shadow-lg);
+}
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.map-pin {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, 46px);
+    background: var(--white);
+    padding: 11px 18px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 14px;
+    white-space: nowrap;
+    box-shadow: var(--shadow-lg);
+    display: flex; align-items: center; gap: 8px;
+}
+.map-pin::before {
+    content: '';
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--sun-deep);
+    box-shadow: 0 0 0 4px rgba(255,201,60,0.35);
+}
+.map-directions {
+    position: absolute; right: 22px; bottom: 22px;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+
+@media (max-width: 900px) {
+    .map { height: 420px; }
+    .contact-grid { grid-template-columns: 1fr; gap: 40px; }
+    .team-grid { grid-template-columns: 1fr; max-width: 440px; margin: 0 auto; }
+}
+@media (max-width: 560px) {
+    .map { height: 340px; }
+    .map-pin { font-size: 12.5px; padding: 9px 14px; transform: translate(-50%, 38px); }
+    .map-directions { right: 14px; bottom: 14px; padding: 10px 16px; font-size: 13px; }
+    .contact-form { padding: 24px; }
+    .about-intro { padding-top: 28px; }
+    .staff-photo { aspect-ratio: 4 / 3; border-radius: 20px; margin-bottom: 32px; }
+    .about-intro .lead { font-size: 16.5px; }
+    .story { padding: 48px 0 72px; }
+    .story-stats { gap: 10px; }
+    .story-stats div { padding: 16px 6px; }
+    .story-stats strong { font-size: 24px; }
+    .story-stats span { font-size: 12px; }
+    .contact-form form { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-nav">
+    <div class="container nav-inner">
+        <div class="nav-menu">
+            <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menuDrop">
+                <span class="menu-icon"><span></span><span></span><span></span></span><span class="menu-label">Menu</span>
+            </button>
+            <nav class="menu-drop" id="menuDrop">
+                <a href="index.html">Home</a>
+                <a href="listings.html">Listings</a>
+                <a href="about.html" class="active">About &amp; Contact</a>
+                <a href="#contact" class="btn btn-sun drop-cta">Talk to an Agent</a>
+            </nav>
+        </div>
+        <a href="index.html" class="logo"><span class="logo-mark"></span>Brightlane Homes</a>
+        <div class="nav-actions">
+            <a href="#contact" class="btn btn-sun nav-cta">Talk to an Agent</a>
+        </div>
+    </div>
+</header>
+
+<section class="about-intro">
+    <div class="container">
+        <div class="staff-photo" id="staffPhoto"></div>
+        <div class="centered">
+            <span class="eyebrow">About Us</span>
+            <h1>We help people start their next chapter.</h1>
+            <p class="lead">A local agency built around one simple idea: the right home changes everything. Our job is to find it and make getting there easy.</p>
+        </div>
+    </div>
+</section>
+
+<section class="story">
+    <div class="container centered">
+        <div class="divider-dot"></div>
+        <span class="eyebrow">Our Story</span>
+        <h2>Homes first. Always.</h2>
+        <p>We started with a handful of listings and a belief that buying a home should feel hopeful, not stressful. Every property we take on is one we&rsquo;d be proud to call home ourselves.</p>
+        <p>Today we serve five neighborhoods, but the approach hasn&rsquo;t changed &mdash; honest pricing, quick answers, and a lot of care for the families moving in.</p>
+        <div class="story-stats">
+            <div><strong>120+</strong><span>Homes sold this year</span></div>
+            <div><strong>98%</strong><span>Clients who&rsquo;d refer us</span></div>
+            <div><strong>10 yrs</strong><span>In the community</span></div>
+        </div>
+    </div>
+</section>
+
+<section class="section team">
+    <div class="container">
+        <div class="section-head">
+            <div>
+                <span class="eyebrow">The Team</span>
+                <h2>The people behind the keys</h2>
+                <p>A small team that knows these neighborhoods by heart.</p>
+            </div>
+        </div>
+        <div class="team-grid">
+            <div class="team-card">
+                <div class="team-avatar" data-portrait="#F1C9A5"><img src="images/team/claire-whitfield.jpg" alt="Claire Whitfield"></div>
+                <h3>Claire Whitfield</h3>
+                <span class="team-role">Founder &amp; Lead Agent</span>
+                <div class="team-facts"><span>15 yrs experience</span><span>Maple Grove &middot; Lakeview</span></div>
+                <p>Grew up in Maple Grove and has helped more than 400 families find their first, second, and forever homes.</p>
+            </div>
+            <div class="team-card">
+                <div class="team-avatar" data-portrait="#8D5B3E"><img src="images/team/marcus-reyes.jpg" alt="Marcus Reyes"></div>
+                <h3>Marcus Reyes</h3>
+                <span class="team-role">Buyer&rsquo;s Specialist</span>
+                <div class="team-facts"><span>8 yrs experience</span><span>First-time buyers</span></div>
+                <p>Walks buyers through every step, from pre-approval and tours to offers and the final walkthrough.</p>
+            </div>
+            <div class="team-card">
+                <div class="team-avatar" data-portrait="#C58C63"><img src="images/team/nina-patel.jpg" alt="Nina Patel"></div>
+                <h3>Nina Patel</h3>
+                <span class="team-role">Listing Coordinator</span>
+                <div class="team-facts"><span>6 yrs experience</span><span>Staging &amp; marketing</span></div>
+                <p>Handles staging, photography, and every listing detail so each home shows at its brightest.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="contact">
+    <div class="container">
+        <div class="contact-grid">
+            <div class="contact-info">
+                <span class="eyebrow">Get in Touch</span>
+                <h2>Let&rsquo;s find your new home</h2>
+                <p>Questions about a listing, ready to tour, or thinking about selling? Reach out &mdash; we usually reply within a few hours.</p>
+
+                <div class="contact-item">
+                    <div class="contact-icon">&#9742;</div>
+                    <div><strong>Call</strong><span>(763) 555-0128</span></div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon">&#9993;</div>
+                    <div><strong>Email</strong><span>hello@brightlanehomes.com</span></div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon">&#9873;</div>
+                    <div><strong>Office</strong><span>1200 Main Street, Suite 2<br>Maple Grove, MN 55369</span></div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon">&#9728;</div>
+                    <div><strong>Hours</strong><span>Mon&ndash;Sat, 9 AM &ndash; 6 PM<br>Sundays by appointment</span></div>
+                </div>
+            </div>
+
+            <div class="contact-form">
+                <form data-success="contactSuccess">
+                    <div class="field">
+                        <label for="cName">Full Name</label>
+                        <input type="text" id="cName" required>
+                    </div>
+                    <div class="field">
+                        <label for="cPhone">Phone</label>
+                        <input type="tel" id="cPhone">
+                    </div>
+                    <div class="field full">
+                        <label for="cEmail">Email</label>
+                        <input type="email" id="cEmail" required>
+                    </div>
+                    <div class="field full">
+                        <label for="cTopic">I&rsquo;m interested in</label>
+                        <select id="cTopic">
+                            <option>Buying a home</option>
+                            <option>Selling my home</option>
+                            <option>Touring a listing</option>
+                            <option>Something else</option>
+                        </select>
+                    </div>
+                    <div class="field full">
+                        <label for="cMsg">Message</label>
+                        <textarea id="cMsg" placeholder="Tell us about the home you're dreaming of..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-leaf">Send Message</button>
+                </form>
+                <div class="form-success" id="contactSuccess">
+                    <div class="check">&#10003;</div>
+                    <h3>Thanks for reaching out!</h3>
+                    <p>One of our agents will be in touch very soon.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="map reveal">
+            <svg viewBox="80 0 1200 380" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map: Brightlane Homes at 1200 Main Street, beside Maple Park and Lake Willow">
+                <defs>
+                    <radialGradient id="pinGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFC93C" stop-opacity="0.55"/><stop offset="1" stop-color="#FFC93C" stop-opacity="0"/></radialGradient>
+                    <linearGradient id="lakeFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9ED7F5"/><stop offset="1" stop-color="#6FC1EE"/></linearGradient>
+                </defs>
+                <rect x="-300" width="1900" height="380" fill="#FBF8EE"/><rect x="1210" y="38" width="44" height="74" rx="6" fill="#E3F3FB"/><rect x="1260" y="38" width="44" height="74" rx="6" fill="#FFF1C7"/><rect x="1210" y="168" width="94" height="49" rx="6" fill="#E4F5EA"/><rect x="1210" y="293" width="94" height="49" rx="6" fill="#FFF6DE"/>
+                <rect x="48" y="38" width="42" height="74" rx="6" fill="#FFF1C7"/><rect x="94" y="38" width="42" height="74" rx="6" fill="#E3F3FB"/><rect x="140" y="38" width="42" height="74" rx="6" fill="#E4F5EA"/><rect x="48" y="168" width="42" height="49" rx="6" fill="#FFF6DE"/><rect x="94" y="168" width="42" height="49" rx="6" fill="#EAF4FB"/><rect x="140" y="168" width="42" height="49" rx="6" fill="#FFF1C7"/><rect x="238" y="38" width="42" height="74" rx="6" fill="#E3F3FB"/><rect x="284" y="38" width="42" height="74" rx="6" fill="#E4F5EA"/><rect x="330" y="38" width="42" height="74" rx="6" fill="#FFF6DE"/><rect x="238" y="168" width="42" height="49" rx="6" fill="#EAF4FB"/><rect x="284" y="168" width="42" height="49" rx="6" fill="#FFF1C7"/><rect x="330" y="168" width="42" height="49" rx="6" fill="#E3F3FB"/><rect x="238" y="293" width="42" height="49" rx="6" fill="#E4F5EA"/><rect x="284" y="293" width="42" height="49" rx="6" fill="#FFF6DE"/><rect x="330" y="293" width="42" height="49" rx="6" fill="#EAF4FB"/><rect x="708" y="38" width="35" height="74" rx="6" fill="#FFF1C7"/><rect x="747" y="38" width="35" height="74" rx="6" fill="#E3F3FB"/><rect x="787" y="38" width="35" height="74" rx="6" fill="#E4F5EA"/><rect x="708" y="168" width="35" height="49" rx="6" fill="#FFF6DE"/><rect x="747" y="168" width="35" height="49" rx="6" fill="#EAF4FB"/><rect x="787" y="168" width="35" height="49" rx="6" fill="#FFF1C7"/><rect x="708" y="293" width="35" height="49" rx="6" fill="#E3F3FB"/><rect x="747" y="293" width="35" height="49" rx="6" fill="#E4F5EA"/><rect x="787" y="293" width="35" height="49" rx="6" fill="#FFF6DE"/><rect x="878" y="38" width="39" height="74" rx="6" fill="#EAF4FB"/><rect x="921" y="38" width="39" height="74" rx="6" fill="#FFF1C7"/><rect x="963" y="38" width="39" height="74" rx="6" fill="#E3F3FB"/><rect x="878" y="168" width="39" height="49" rx="6" fill="#E4F5EA"/><rect x="921" y="168" width="39" height="49" rx="6" fill="#FFF6DE"/><rect x="963" y="168" width="39" height="49" rx="6" fill="#EAF4FB"/><rect x="878" y="293" width="39" height="49" rx="6" fill="#FFF1C7"/><rect x="921" y="293" width="39" height="49" rx="6" fill="#E3F3FB"/><rect x="963" y="293" width="39" height="49" rx="6" fill="#E4F5EA"/><rect x="1058" y="38" width="32" height="74" rx="6" fill="#FFF6DE"/><rect x="1094" y="38" width="32" height="74" rx="6" fill="#EAF4FB"/><rect x="1130" y="38" width="32" height="74" rx="6" fill="#FFF1C7"/><rect x="1058" y="168" width="32" height="49" rx="6" fill="#E3F3FB"/><rect x="1094" y="168" width="32" height="49" rx="6" fill="#E4F5EA"/><rect x="1130" y="168" width="32" height="49" rx="6" fill="#FFF6DE"/><rect x="1058" y="293" width="32" height="49" rx="6" fill="#EAF4FB"/><rect x="1094" y="293" width="32" height="49" rx="6" fill="#FFF1C7"/><rect x="1130" y="293" width="32" height="49" rx="6" fill="#E3F3FB"/>
+                <!-- Maple Park -->
+                <rect x="420" y="20" width="240" height="210" rx="18" fill="#CDEFD8"/>
+                <g fill="#7FCF9B"><circle cx="455" cy="55" r="16"/><circle cx="500" cy="48" r="13"/><circle cx="625" cy="60" r="17"/><circle cx="450" cy="195" r="15"/><circle cx="630" cy="190" r="14"/><circle cx="590" cy="120" r="12"/></g>
+                <g fill="#5DBE80"><circle cx="470" cy="70" r="10"/><circle cx="612" cy="75" r="11"/><circle cx="465" cy="180" r="9"/></g>
+                <path d="M430 210 C 480 160, 520 150, 545 120 S 610 70, 650 40" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="1 9" stroke-linecap="round"/>
+                <text x="555" y="104" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" letter-spacing="1.5" fill="#1F8A4F">MAPLE PARK</text>
+                <!-- streets -->
+                <g stroke="#FFFFFF" stroke-linecap="round" fill="none">
+                    <path d="M-300 140 H1600" stroke-width="22"/>
+                    <path d="M-300 255 H1600" stroke-width="16"/>
+                    <path d="M210 0 V258" stroke-width="16"/>
+                    <path d="M680 0 V380" stroke-width="26"/>
+                    <path d="M850 0 V380" stroke-width="14"/>
+                    <path d="M1030 0 V380" stroke-width="14"/>
+                    <path d="M400 380 C 520 320, 600 300, 680 290" stroke-width="12"/>
+                </g>
+                <g stroke="#ECE6D4" stroke-width="1" fill="none">
+                    <path d="M-300 129 H1600 M-300 151 H1600 M-300 247 H1600 M-300 263 H1600"/>
+                    <path d="M667 0 V380 M693 0 V380"/>
+                </g>
+                <!-- Lake Willow -->
+                <path d="M30 300 C 60 255, 150 250, 190 275 C 225 298, 240 340, 200 365 C 150 392, 60 380, 35 350 C 22 334, 20 318, 30 300Z" fill="url(#lakeFill)"/>
+                <text x="168" y="322" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-style="italic" font-size="16" fill="#1B6FA8">Lake Willow</text>
+                                <path d="M680 0 V380" stroke="#FFC93C" stroke-width="2" stroke-dasharray="10 10" opacity="0.7"/>
+                <g font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#8A97A3">
+                    <text x="300" y="144" text-anchor="middle">OAK AVENUE</text>
+                    <text x="960" y="259" text-anchor="middle">BIRCH STREET</text>
+                    <text x="698" y="70" transform="rotate(90 698 70)">MAIN STREET</text>
+                </g>
+                <!-- the office -->
+                <circle cx="680" cy="196" r="70" fill="url(#pinGlow)"/>
+                <g transform="translate(704 160)"><path d="M0 22 L24 2 L48 22 Z" fill="#2FB36A"/><rect x="5" y="20" width="38" height="28" rx="3" fill="#FFFFFF" stroke="#2FB36A" stroke-width="2"/><rect x="19" y="31" width="10" height="17" rx="2" fill="#FFC93C"/><rect x="9" y="26" width="7" height="7" rx="1" fill="#9ED7F5"/><rect x="32" y="26" width="7" height="7" rx="1" fill="#9ED7F5"/></g>
+                <path d="M680 206 c-13-16-20-26-20-36 a20 20 0 0 1 40 0 c0 10-7 20-20 36z" fill="#2D9CDB" stroke="#FFFFFF" stroke-width="3"/>
+                <circle cx="680" cy="170" r="7.5" fill="#FFC93C"/>
+            </svg>
+            <div class="map-pin">Brightlane Homes &middot; 1200 Main Street</div>
+            <a class="btn btn-ghost map-directions" href="https://www.google.com/maps/search/?api=1&amp;query=1200+Main+Street+Maple+Grove+MN" target="_blank" rel="noopener">Get Directions &rarr;</a>
+        </div>
+    </div>
+</section>
+
+<footer class="site-footer">
+    <div class="container">
+        <div class="footer-grid">
+            <div>
+                <a href="index.html" class="logo"><span class="logo-mark"></span>Brightlane Homes</a>
+                <p class="footer-about">Helping families find bright, welcoming homes and brand-new beginnings.</p>
+            </div>
+            <div>
+                <h4>Explore</h4>
+                <ul>
+                    <li><a href="listings.html?view=grid">All Listings</a></li>
+                    <li><a href="listings.html?type=House">Houses</a></li>
+                    <li><a href="listings.html?type=Townhouse">Townhouses</a></li>
+                    <li><a href="listings.html?type=Condo">Condos</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Agency</h4>
+                <ul>
+                    <li><a href="about.html">About Us</a></li>
+                    <li><a href="#contact">Contact</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Visit</h4>
+                <ul>
+                    <li>1200 Main Street, Suite 2</li>
+                    <li>(763) 555-0128</li>
+                    <li>hello@brightlanehomes.com</li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">&copy; 2026 Brightlane Homes. All rights reserved.<br><span class="footer-credit">Brightlane Homes is a fictional agency created as a design concept. Photography from <a href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a>.</span></div>
+    </div>
+</footer>
+
+<script src="js/data.js"></script>
+<script src="js/script.js"></script>
+<script>
+/* Placeholders until real photos are added: set STAFF_PHOTO to an image
+   path, and put an <img> inside each .team-avatar for agent headshots. */
+var STAFF_PHOTO = 'images/team/team.jpg';
+var staff = document.getElementById('staffPhoto');
+staff.innerHTML = STAFF_PHOTO ? '<img src="' + STAFF_PHOTO + '" alt="Our team">' :
+    '<svg viewBox="0 0 840 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+        '<defs><linearGradient id="staffSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FD3F7"/><stop offset="1" stop-color="#F2FAFF"/></linearGradient></defs>' +
+        '<rect width="840" height="360" fill="url(#staffSky)"/>' +
+        '<circle cx="690" cy="80" r="44" fill="#FFD95A"/><circle cx="690" cy="80" r="64" fill="#FFD95A" opacity="0.25"/>' +
+        '<ellipse cx="180" cy="360" rx="360" ry="110" fill="#8FD9A2"/><ellipse cx="680" cy="370" rx="340" ry="105" fill="#5FC27C"/>' +
+        '<rect x="300" y="120" width="240" height="150" fill="#FFFFFF"/><polygon points="285,126 420,52 555,126" fill="#2FB36A"/>' +
+        '<rect x="402" y="200" width="36" height="70" rx="3" fill="#2D9CDB"/>' +
+        '<rect x="0" y="300" width="840" height="60" fill="#4FB36A"/>' +
+        person(300, '#F1C9A5', '#2D9CDB') + person(420, '#8D5B3E', '#2FB36A') + person(540, '#C58C63', '#F0A800') +
+    '</svg>';
+
+function person(x, skin, shirt) {
+    return '<path d="M' + (x - 46) + ',360 C' + (x - 46) + ',290 ' + (x + 46) + ',290 ' + (x + 46) + ',360 Z" fill="' + shirt + '"/>' +
+           '<circle cx="' + x + '" cy="262" r="30" fill="' + skin + '"/>';
+}
+
+document.querySelectorAll('.team-avatar[data-portrait]').forEach(function (el) {
+    if (el.querySelector('img')) return;
+    el.innerHTML = '<svg viewBox="0 0 160 160" aria-hidden="true">' +
+        '<circle cx="80" cy="66" r="30" fill="' + el.dataset.portrait + '"/>' +
+        '<path d="M28,160 C28,112 132,112 132,160 Z" fill="#FFFFFF" opacity="0.92"/>' +
+    '</svg>';
+});
+</script>
+</body>
+</html>

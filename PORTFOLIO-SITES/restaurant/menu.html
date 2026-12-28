@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<title>Menu — Serenade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=EB+Garamond:wght@400;500&family=Jost:wght@400;500&family=Pinyon+Script&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+
+/* Full-page ambient background — same treatment as Home for now.
+   Swap the gradient (or drop in a looping video/image) per active
+   category later; #menuBg is the hook for that. */
+.menu-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 50% 30%, rgba(217,154,78,0.14) 0%, transparent 55%),
+        radial-gradient(ellipse at 20% 80%, rgba(107,31,36,0.35) 0%, transparent 60%),
+        linear-gradient(180deg, #1c1712 0%, #120e0b 100%);
+}
+.menu-bg::after {
+    content: '';
+    position: absolute; inset: 0;
+    box-shadow: inset 0 0 180px rgba(0,0,0,0.75);
+}
+.menu-bg .glow.g1 { width: 420px; height: 420px; top: -6%; left: 50%; transform: translateX(-50%); }
+.menu-bg .glow.g2 { width: 280px; height: 280px; bottom: 4%; right: 6%; animation-delay: 1.4s; }
+
+body { background: transparent; }
+
+/* ── Category tabs ── */
+.menu-tabs {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px 22px;
+    padding: 168px 24px 56px;
+    text-align: center;
+}
+.menu-tab {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 21px;
+    color: var(--cream-dim);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0 0 5px;
+    position: relative;
+    transition: color 0.3s;
+}
+.menu-tab:hover { color: var(--cream); }
+.menu-tab.active { color: var(--amber-soft); }
+.menu-tab.active::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 1px;
+    background: var(--amber);
+}
+.menu-tab-sep {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 21px;
+    color: rgba(242,232,216,0.28);
+}
+
+/* ── Menu box ── */
+.menu-box-wrap {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    padding: 0 24px 130px;
+}
+.menu-box {
+    width: 100%;
+    max-width: 640px;
+    border: 1px solid rgba(217,154,78,0.3);
+    background: rgba(21,17,13,0.4);
+    backdrop-filter: blur(2px);
+    padding: 46px 42px 54px;
+}
+.menu-box-title {
+    text-align: center;
+    font-size: 30px;
+    font-style: italic;
+    margin-bottom: 34px;
+}
+
+.menu-panel { display: none; opacity: 0; transition: opacity 0.25s ease; }
+.menu-panel.active { display: block; }
+.menu-panel.visible { opacity: 1; }
+
+.menu-item {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px 0;
+    border-bottom: 1px solid rgba(217,154,78,0.12);
+}
+.menu-item:last-child { border-bottom: none; }
+.menu-item-name {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 20px;
+    color: var(--cream);
+    white-space: nowrap;
+}
+.menu-item-fill {
+    flex: 1;
+    min-width: 20px;
+    border-bottom: 1px dotted rgba(242,232,216,0.22);
+    transform: translateY(-6px);
+}
+.menu-item-price {
+    font-family: var(--font-label);
+    font-size: 14.5px;
+    color: var(--amber-soft);
+    white-space: nowrap;
+}
+.menu-item-desc {
+    flex-basis: 100%;
+    font-size: 14px;
+    color: var(--cream-faint);
+    margin-top: -6px;
+    line-height: 1.6;
+}
+
+.wine-note {
+    text-align: center;
+    color: var(--cream-faint);
+    font-size: 13.5px;
+    font-style: italic;
+    margin-top: 24px;
+}
+
+/* ── Signature dishes (leads the Dinner panel) ── */
+.menu-signature { margin-bottom: 6px; }
+.menu-signature .eyebrow {
+    display: block;
+    text-align: center;
+    margin-bottom: 18px;
+}
+.menu-item.signature .menu-item-name { color: var(--amber-soft); }
+
+.menu-sub-eyebrow {
+    display: block;
+    text-align: center;
+    margin: -6px 0 18px;
+}
+
+@media (max-width: 600px) {
+    .menu-tabs { padding: 130px 20px 44px; }
+    .menu-box { padding: 36px 24px 42px; }
+    .menu-item-name { white-space: normal; }
+    .menu-item-fill { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="menu-bg" id="menuBg">
+    <div class="glow g1"></div>
+    <div class="glow g2"></div>
+</div>
+
+<header class="site-nav solid">
+    <a href="index.html" class="wordmark">Serenade</a>
+    <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <span class="nav-sep">|</span>
+        <a href="reservations.html">Reserve</a>
+        <span class="nav-sep">|</span>
+        <a href="menu.html" class="active">Menu</a>
+        <span class="nav-sep">|</span>
+        <a href="about.html">About</a>
+    </nav>
+    <button class="hamburger" id="hamburger" aria-label="Menu">
+        <span></span><span></span><span></span>
+    </button>
+</header>
+
+<div class="mobile-menu" id="mobileMenu">
+    <a href="index.html">Home</a>
+    <a href="reservations.html">Reserve</a>
+    <a href="menu.html" class="active">Menu</a>
+    <a href="about.html">About</a>
+</div>
+
+<div class="menu-tabs" id="menuTabs">
+    <button class="menu-tab active" data-cat="dinner">Dinner</button>
+    <span class="menu-tab-sep">|</span>
+    <button class="menu-tab" data-cat="dessert">Dessert</button>
+    <span class="menu-tab-sep">|</span>
+    <button class="menu-tab" data-cat="cocktails">Cocktails</button>
+    <span class="menu-tab-sep">|</span>
+    <button class="menu-tab" data-cat="wine">Wine</button>
+</div>
+
+<div class="menu-box-wrap">
+    <div class="menu-box">
+        <h2 class="menu-box-title" id="menuBoxTitle">Dinner</h2>
+
+        <div class="menu-panel active visible" data-panel="dinner">
+
+            <div class="menu-signature">
+                <span class="eyebrow">Chef's Signature</span>
+                <div class="menu-item signature">
+                    <span class="menu-item-name">Tagliatelle al Tartufo</span>
+                    <span class="menu-item-fill"></span>
+                    <span class="menu-item-price">$38</span>
+                    <span class="menu-item-desc">Hand-cut pasta, black truffle, aged parmesan</span>
+                </div>
+                <div class="menu-item signature">
+                    <span class="menu-item-name">Canard à l'Orange</span>
+                    <span class="menu-item-fill"></span>
+                    <span class="menu-item-price">$52</span>
+                    <span class="menu-item-desc">Roasted duck breast, orange reduction, root vegetables</span>
+                </div>
+                <div class="menu-item signature">
+                    <span class="menu-item-name">Branzino al Sale</span>
+                    <span class="menu-item-fill"></span>
+                    <span class="menu-item-price">$48</span>
+                    <span class="menu-item-desc">Salt-crusted sea bass, lemon, Ligurian olive oil</span>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+            <span class="eyebrow menu-sub-eyebrow">Also on the Menu</span>
+
+            <div class="menu-item">
+                <span class="menu-item-name">Risotto al Barolo</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$34</span>
+                <span class="menu-item-desc">Barolo-braised risotto, bone marrow, gremolata</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Agnolotti del Plin</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$36</span>
+                <span class="menu-item-desc">Veal &amp; herb agnolotti, brown butter, sage</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Côte de Boeuf</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$68</span>
+                <span class="menu-item-desc">Dry-aged ribeye for two, bordelaise, roasted marrow</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Osso Buco alla Milanese</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$54</span>
+                <span class="menu-item-desc">Braised veal shank, saffron risotto, gremolata</span>
+            </div>
+        </div>
+
+        <div class="menu-panel" data-panel="dessert">
+            <div class="menu-item">
+                <span class="menu-item-name">Tiramisù</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$16</span>
+                <span class="menu-item-desc">Espresso-soaked ladyfingers, mascarpone, cocoa</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Tarte Tatin</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$17</span>
+                <span class="menu-item-desc">Caramelized apple tart, crème fraîche</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Panna Cotta al Caffè</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$15</span>
+                <span class="menu-item-desc">Espresso panna cotta, hazelnut praline</span>
+            </div>
+        </div>
+
+        <div class="menu-panel" data-panel="cocktails">
+            <div class="menu-item">
+                <span class="menu-item-name">Negroni Sbagliato</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$16</span>
+                <span class="menu-item-desc">Prosecco, Campari, sweet vermouth</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">French 75</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$17</span>
+                <span class="menu-item-desc">Gin, lemon, sugar, champagne</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Americano Classico</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$15</span>
+                <span class="menu-item-desc">Campari, sweet vermouth, soda</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Sidecar</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$16</span>
+                <span class="menu-item-desc">Cognac, orange liqueur, lemon</span>
+            </div>
+        </div>
+
+        <div class="menu-panel" data-panel="wine">
+            <div class="menu-item">
+                <span class="menu-item-name">Barolo, Piedmont</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$28 / $110</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Châteauneuf-du-Pape</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$26 / $105</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Chianti Classico Riserva</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$22 / $88</span>
+            </div>
+            <div class="menu-item">
+                <span class="menu-item-name">Sancerre, Loire Valley</span>
+                <span class="menu-item-fill"></span>
+                <span class="menu-item-price">$20 / $80</span>
+            </div>
+            <p class="wine-note">A complete list of over 120 labels is available tableside.</p>
+        </div>
+
+    </div>
+</div>
+
+<footer class="site-footer">
+    <a href="index.html" class="wordmark">Serenade</a>
+    <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="reservations.html">Reserve</a>
+        <a href="menu.html">Menu</a>
+        <a href="about.html">About</a>
+    </div>
+    <p class="footer-fine">214 Vine Street, Hudson &nbsp;&middot;&nbsp; (518) 555-0147</p>
+    <p class="footer-fine">&copy; 2026 Serenade. All rights reserved.</p>
+    <p class="footer-fine footer-credit">Serenade is a fictional restaurant created as a design concept. Photography from <a href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a>.</p>
+</footer>
+
+<script src="js/script.js"></script>
+</body>
+</html>

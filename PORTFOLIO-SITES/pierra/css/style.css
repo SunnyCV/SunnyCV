@@ -1,0 +1,145 @@
+/* Pierra · one screen: warm bar light in the dark, the cold fridge at the centre */
+:root {
+    --night: #0e0c0a;
+    --amber: #f3a73b;
+    --orange: #e2581f;
+    --cream: #efe5d3;
+    --cream-2: #cfc4b1;
+    --script: 'Pinyon Script', 'Snell Roundhand', cursive;
+    --sans: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+    --ease: cubic-bezier(.45, .05, .2, 1);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+html { background: var(--night); -webkit-text-size-adjust: 100%; }
+body {
+    margin: 0; overflow: hidden; color: var(--cream);
+    background: radial-gradient(120% 90% at 50% 55%, #241d17 0%, var(--night) 70%);
+    font-family: var(--sans); font-stretch: 112%; font-size: 15px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 1.5px solid var(--amber); outline-offset: 4px; }
+
+/* film grain, like the photographs */
+.grain {
+    position: fixed; inset: -50%; z-index: 40; pointer-events: none; opacity: .15; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: grain 1.2s steps(6) infinite;
+}
+@keyframes grain {
+    0% { transform: translate(0, 0); } 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); }
+    60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } 100% { transform: translate(0, 0); }
+}
+
+/* the bar's warm lights drifting through the dark */
+.leaks { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; opacity: .5; }
+.leaks i { position: absolute; display: block; }
+.beam {
+    top: -20%; height: 140%; width: 16vw; min-width: 110px; filter: blur(30px); mix-blend-mode: screen; border-radius: 50%;
+    background: linear-gradient(180deg, transparent, rgba(255,226,180,.5) 30%, rgba(243,167,59,.45) 55%, transparent);
+    animation: sweep 14s var(--ease) infinite;
+}
+.b1 { left: 4%; }
+.b2 { left: 72%; width: 10vw; opacity: .7; animation-duration: 18s; animation-delay: -6s; }
+.b3 { left: 38%; width: 6vw; opacity: .3; animation-duration: 11s; animation-delay: -3s; background: linear-gradient(180deg, transparent, rgba(255,250,240,.6) 45%, transparent); }
+@keyframes sweep {
+    0%, 100% { transform: translateX(0) rotate(-4deg); opacity: .5; }
+    35% { opacity: .9; }
+    50% { transform: translateX(7vw) rotate(2deg); opacity: .7; }
+    70% { opacity: .35; }
+}
+.glow { border-radius: 50%; filter: blur(60px); mix-blend-mode: screen; animation: breathe 9s ease-in-out infinite; }
+.g1 { width: 44vmax; height: 48vmax; left: -10vmax; top: 22%; background: radial-gradient(circle, rgba(226,88,31,.7), rgba(184,50,26,.3) 45%, transparent 70%); }
+.g2 { width: 30vmax; height: 34vmax; right: -4%; bottom: -10%; background: radial-gradient(circle, rgba(243,167,59,.5), transparent 70%); animation-delay: -4s; animation-duration: 12s; }
+.g3 { width: 20vmax; height: 24vmax; left: 30%; top: -6%; background: radial-gradient(circle, rgba(255,232,190,.35), transparent 70%); animation-delay: -2s; animation-duration: 7s; }
+@keyframes breathe { 0%, 100% { opacity: .6; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08) translate(2%, -2%); } }
+
+/* ---------- the one screen ---------- */
+.stage {
+    position: relative; z-index: 2; height: 100vh; height: 100svh; pointer-events: none;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; align-items: center;
+    padding: calc(22px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));
+}
+.brand { text-align: center; }
+.logo { margin: 0; font-family: var(--script); font-weight: 400; font-size: clamp(72px, min(14vw, 14vh), 170px); line-height: .95; color: var(--cream); text-shadow: 0 2px 24px rgba(14,12,10,.55), 0 0 40px rgba(255,214,160,.25); }
+.logo { display: inline-block; transform: scale(.78, 1.06); transform-origin: 50% 60%; }
+.logo span { display: inline-block; padding: 0 .12em; opacity: 0; filter: blur(14px); transform: translateY(10px); animation: arrive 2.4s var(--ease) .3s forwards; }
+@keyframes arrive { to { opacity: 1; filter: blur(0); transform: none; } }
+.tag { text-shadow: 0 1px 10px rgba(14,12,10,.7); margin: -6px 0 0; font-size: clamp(9.5px, 1vw, 12px); letter-spacing: .14em; text-transform: uppercase; color: var(--cream-2); opacity: 0; animation: fadein 2s var(--ease) 1.3s forwards; }
+@keyframes fadein { to { opacity: 1; } }
+
+/* the fridge glass: the whole screen */
+.fridge { position: fixed; inset: 0; z-index: 0; opacity: 0; animation: fadein 1.8s var(--ease) .2s forwards; }
+.glass, .glass-fallback { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.glass:active { cursor: grabbing; }
+.glass-fallback { display: none; object-fit: cover; filter: blur(8px) brightness(1.05) saturate(.7); }
+.no-gl .glass { display: none; }
+.no-gl .glass-fallback { display: block; }
+/* a soft dark shade at the top and bottom, so the name and buttons read on the frost */
+.shade { position: absolute; inset: 0; pointer-events: none; background:
+    linear-gradient(180deg, rgba(14,12,10,.72) 0%, rgba(14,12,10,.32) 16%, transparent 30%, transparent 72%, rgba(14,12,10,.38) 86%, rgba(14,12,10,.75) 100%),
+    radial-gradient(120% 80% at 50% 50%, transparent 55%, rgba(14,12,10,.35)); }
+.wipe-hint { margin: 0; align-self: end; padding-bottom: 18px; pointer-events: none; transition: opacity 1s var(--ease); opacity: 0; animation: fadein 1.4s var(--ease) 2.4s forwards; }
+.wipe-hint span { display: inline-block; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--night); background: rgba(239,229,211,.78); padding: 8px 15px; border-radius: 99px; }
+.wiped .wipe-hint { opacity: 0 !important; animation: none; }
+
+/* the waitlist button: invisible on top (the glass paints it underneath), tappable once it's been wiped clear */
+.btn-wait {
+    grid-row: 2; align-self: end; margin-bottom: 9vh; pointer-events: none;
+    border: 0; border-radius: 99px; padding: 16px 30px; cursor: pointer;
+    font: 500 11px var(--sans); font-stretch: 115%; letter-spacing: .24em; text-transform: uppercase; color: transparent; background: transparent;
+    -webkit-tap-highlight-color: transparent;
+}
+.btn-wait.clear { pointer-events: auto; }
+/* keyboard users can still reach it: it shows itself when focused */
+.btn-wait:focus-visible { color: var(--night); background: linear-gradient(120deg, #ffd79a, var(--amber) 45%, var(--orange)); outline-offset: 5px; }
+.no-gl .btn-wait { pointer-events: auto; color: var(--night); background: linear-gradient(120deg, #ffd79a, var(--amber) 45%, var(--orange)); }
+
+.wipe-hint { grid-row: 3; }
+
+/* Instagram: no button, just the mark and the word, glowing softly */
+.ig {
+    grid-row: 4; pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; text-decoration: none;
+    font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--cream);
+    text-shadow: 0 1px 12px rgba(14,12,10,.8), 0 0 18px rgba(243,167,59,.35);
+    opacity: 0; animation: fadein 1.6s var(--ease) 1.8s forwards; transition: color .4s;
+}
+.ig:hover { color: var(--amber); }
+.ig svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; filter: drop-shadow(0 0 8px rgba(243,167,59,.5)) drop-shadow(0 1px 6px rgba(14,12,10,.8)); }
+.ig svg circle:last-child { fill: currentColor; stroke: none; }
+
+/* ---------- the waitlist window ---------- */
+.wait { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; }
+.wait[hidden] { display: none; }
+.wait-back { position: absolute; inset: 0; background: rgba(10,8,7,.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; animation: fadein .5s var(--ease) forwards; }
+.wait-card {
+    position: relative; width: min(440px, 100%); padding: 40px 30px 32px; text-align: center; border-radius: 26px;
+    background: linear-gradient(160deg, rgba(58,48,40,.92), rgba(24,20,17,.96)); border: 1px solid rgba(239,229,211,.16);
+    box-shadow: 0 40px 90px -30px rgba(0,0,0,.9), 0 0 80px -20px rgba(243,167,59,.25);
+    animation: rise .6s var(--ease) both;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: none; } }
+.wait-x { position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; border: 0; border-radius: 50%; cursor: pointer; background: rgba(239,229,211,.08); color: var(--cream); font-size: 22px; line-height: 1; }
+.wait-k { margin: 0 0 10px; font-size: 10px; letter-spacing: .32em; text-transform: uppercase; color: var(--amber); }
+.wait h2 { margin: 0; font-weight: 300; font-size: 26px; line-height: 1.2; color: var(--cream); }
+.wait h2:focus { outline: none; }
+.wait h2 .script { font-family: var(--script); font-size: 1.7em; line-height: .8; color: var(--amber); padding-right: .06em; }
+.wait-p { margin: 12px auto 0; max-width: 320px; font-size: 14px; color: var(--cream-2); }
+.wait-form { display: flex; gap: 8px; margin-top: 24px; padding: 5px; border-radius: 99px; background: rgba(239,229,211,.07); border: 1px solid rgba(239,229,211,.2); transition: border-color .4s; }
+.wait-form:focus-within { border-color: rgba(243,167,59,.7); }
+.wait-form.bad { border-color: var(--orange); }
+.wait-form input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--cream); font: 16px var(--sans); font-stretch: 105%; padding: 11px 14px; }
+.wait-form input::placeholder { color: rgba(239,229,211,.5); }
+.wait-form button { border: 0; cursor: pointer; border-radius: 99px; padding: 11px 22px; font: 500 11px var(--sans); font-stretch: 115%; letter-spacing: .22em; text-transform: uppercase; color: var(--night); background: linear-gradient(120deg, #ffd79a, var(--amber) 45%, var(--orange)); }
+.wait-err { min-height: 1.4em; margin: 10px 0 0; font-size: 13px; color: #f1a07c; }
+.wait-done h2 { font-size: 30px; }
+.wait-done .wait-p { font-size: 15px; }
+
+@media (max-width: 560px) {
+    .stage { padding-left: 16px; padding-right: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition: none !important; }
+    .logo span, .tag, .fridge, .ig, .wipe-hint { opacity: 1; filter: none; }
+}
