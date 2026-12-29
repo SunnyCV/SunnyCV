@@ -1689,9 +1689,10 @@ void main() {
     /* pointer: the mouse steers by resting; a finger swipes to look and fly */
     /* ---------- flying ----------
        Drag (or swipe) to look around: you stay put. Hold still for a moment and the ring around your finger fills;
-       then you fly. While holding, slide up to go faster and down to slow down; slide sideways to steer.
+       then you fly. While holding, slide up to go faster and down to slow down; slide sideways to turn (you turn
+       by as much as your finger moves, and fly straight on when it rests).
        Let go and you glide to a stop. On a keyboard: W to fly (Shift for faster), A/D or arrows to turn. */
-    const HOLD = 1.8, STILL = 14;
+    const HOLD = 0.6, STILL = 14;
     const ctl = { id: null, x: 0, y: 0, lx: 0, ly: 0, ax: 0, ay: 0, still: 0, flying: false, fx: 0, fy: 0, mult: 1, turn: 0, speed: 0, mouse: false };
     const keys = {};
     function fly(dt) {
@@ -1708,7 +1709,6 @@ void main() {
         const kLook = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
         cam.yaw += kTurn * 0.9 * dt;
         cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + kLook * 0.7 * dt));
-        if (ctl.flying) cam.yaw -= ctl.turn * 1.1 * dt;
         const ns = nearestSurface();
         const pace = Math.min(60, Math.max(0.5, ns.d * 0.05));          // slower near worlds, quicker through empty space
         const mult = ctl.flying ? ctl.mult : kFly ? (keys.Shift ? 6 : 2.5) : 0;
@@ -1723,12 +1723,12 @@ void main() {
     function drawHold(now) {
         const r = ui.hold;
         if (!r) return;
-        const showCharge = ctl.id != null && !ctl.flying && now - ctl.still > 250;
+        const showCharge = ctl.id != null && !ctl.flying && now - ctl.still > 80;
         if (!showCharge && !ctl.flying) { if (!r.hidden) r.hidden = true; return; }
         r.hidden = false;
         r.style.transform = `translate3d(${ctl.x}px, ${ctl.y}px, 0)`;
-        const k = ctl.flying ? 1 : Math.min(1, (now - ctl.still - 250) / (HOLD * 1000 - 250));
-        ui.holdArc.style.strokeDashoffset = (1 - k) * 176;
+        const k = ctl.flying ? 1 : Math.min(1, (now - ctl.still - 80) / (HOLD * 1000 - 80));
+        ui.holdArc.style.strokeDashoffset = (1 - k) * 176;   // the arc's length in the ring's own units
         r.classList.toggle('fly', ctl.flying);
         ui.holdTxt.textContent = ctl.flying ? '\u00D7' + ctl.mult.toFixed(1) : '';
     }
@@ -1753,7 +1753,8 @@ void main() {
                 // flying: up is faster, down is slower, sideways steers
                 const up = (ctl.fy - e.clientY) / innerHeight;
                 ctl.mult = up >= 0 ? Math.min(8, 1 + up * 20) : Math.max(0.15, 1 + up * 3);
-                ctl.turn = Math.max(-1, Math.min(1, (e.clientX - ctl.fx) / (innerWidth * 0.3)));
+                // steering follows the finger: you turn by as much as it moves sideways, and when it rests you fly straight on
+                cam.yaw -= dx * (ctl.mouse ? 0.0022 : 0.003);
             }
         });
         addEventListener('pointerdown', e => {
