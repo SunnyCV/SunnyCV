@@ -1707,7 +1707,7 @@ void main() {
         const kFly = keys.KeyW || keys.ShiftW;
         const kTurn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
         const kLook = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
-        cam.yaw += kTurn * 0.9 * dt;
+        cam.yaw -= kTurn * 0.9 * dt;                 // A / left arrow turn left, D / right arrow turn right
         cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + kLook * 0.7 * dt));
         const ns = nearestSurface();
         const pace = Math.min(60, Math.max(0.5, ns.d * 0.05));          // slower near worlds, quicker through empty space
@@ -1743,10 +1743,10 @@ void main() {
             const dx = e.clientX - ctl.lx, dy = e.clientY - ctl.ly;
             ctl.lx = ctl.x = e.clientX; ctl.ly = ctl.y = e.clientY;
             if (!ctl.flying) {
-                // looking around: the sky follows your finger
+                // looking around: you turn the way your finger moves (right turns right, up looks up)
                 const k = ctl.mouse ? 0.0032 : 0.0042;
-                cam.yaw -= dx * k;
-                cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + dy * k * 0.8));
+                cam.yaw += dx * k;
+                cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch - dy * k * 0.8));
                 // any real movement restarts the charge, so swiping never sends you off by accident
                 if (Math.hypot(e.clientX - ctl.ax, e.clientY - ctl.ay) > STILL) { ctl.ax = e.clientX; ctl.ay = e.clientY; ctl.still = performance.now(); }
             } else {
@@ -1754,7 +1754,7 @@ void main() {
                 const up = (ctl.fy - e.clientY) / innerHeight;
                 ctl.mult = up >= 0 ? Math.min(8, 1 + up * 20) : Math.max(0.15, 1 + up * 3);
                 // steering follows the finger: you turn by as much as it moves sideways, and when it rests you fly straight on
-                cam.yaw -= dx * (ctl.mouse ? 0.0022 : 0.003);
+                cam.yaw += dx * (ctl.mouse ? 0.0022 : 0.003);
             }
         });
         addEventListener('pointerdown', e => {
