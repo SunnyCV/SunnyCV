@@ -300,6 +300,29 @@ vec3 earthX(vec2 uv, float pr) {
     return mix(s, texture2D(uEarthX, uv).rgb, smoothstep(140.0, 210.0, pr));
 }
 
+#ifdef HD
+uniform sampler2D uHD;        // a sharp 4K map for whichever world you're closest to
+uniform sampler2D uHDX;       // for Earth: its 4K clouds, city lights and oceans
+uniform float uHDK;           // which world the sharp maps belong to (-1 = none yet)
+// the right size of the sharp map for how big the world looks: crisp up close, steady (no shimmer) further out
+vec3 hdAt(sampler2D s, vec2 uv, float pr) {
+    float lod = max(0.0, log2(1024.0 / max(pr, 1.0)));
+    return texture2DLodEXT(s, vec2(fract(uv.x), clamp(uv.y, 0.0005, 0.9995)), lod).rgb;
+}
+#endif
+vec3 sharpen(float k, vec2 uv, float pr, vec3 lo) {
+#ifdef HD
+    if (abs(k - uHDK) < 0.5 && pr > 90.0) return mix(lo, hdAt(uHD, uv, pr), smoothstep(90.0, 150.0, pr));
+#endif
+    return lo;
+}
+vec3 sharpenX(vec2 uv, float pr, vec3 lo) {
+#ifdef HD
+    if (abs(3.0 - uHDK) < 0.5 && pr > 90.0) return mix(lo, hdAt(uHDX, uv, pr), smoothstep(90.0, 150.0, pr));
+#endif
+    return lo;
+}
+
 // Pluto's great heart-shaped glacier (a standard heart outline: < 0 inside)
 float heartSD(vec2 p) {
     p.x = abs(p.x);
@@ -329,17 +352,21 @@ vec3 surface(float k, vec3 P, float pr) {
     vec2 uv = lonLat(P);
     if (uMaps > 0.5) {
         if (isK(k, 3.0)) {
-            vec3 x = earthX(uv, pr);
+            vec3 x = sharpenX(uv, pr, earthX(uv, pr));
             gSea = x.b; gNight = x.g;
-            gCloud = earthX(uv + vec2(uTime * 0.0012, 0.0), pr).r;     // the clouds drift a little faster than the ground
-            return earthDay(uv, pr);
+            vec2 cuv = uv + vec2(uTime * 0.0012, 0.0);                  // the clouds drift a little faster than the ground
+            gCloud = sharpenX(cuv, pr, earthX(cuv, pr)).r;
+            // up close, the cloud edges break into finer wisps than the map holds
+            float wk = smoothstep(350.0, 1100.0, pr);
+            if (wk > 0.0) gCloud = clamp(gCloud + (fbm2o(rotY(P, uTime * 0.0012 * 6.2832) * 260.0) - 0.5) * 0.9 * gCloud * (1.0 - gCloud) * 4.0 * wk, 0.0, 1.0);
+            return sharpen(3.0, uv, pr, earthDay(uv, pr));
         }
-        if (isK(k, 4.0)) return mapAt(0.0, uv, pr);
-        if (isK(k, 5.0)) return mapAt(1.0, uv, pr);
-        if (isK(k, 6.0)) return mapAt(2.0, uv, pr);
-        if (isK(k, 7.0)) return mapAt(3.0, uv, pr);
-        if (isK(k, 1.0)) return mapAt(4.0, uv, pr);
-        if (isK(k, 2.0)) return mapAt(5.0, uv + vec2(uTime * 0.0006, 0.0), pr);
+        if (isK(k, 4.0)) return sharpen(k, uv, pr, mapAt(0.0, uv, pr));
+        if (isK(k, 5.0)) return sharpen(k, uv, pr, mapAt(1.0, uv, pr));
+        if (isK(k, 6.0)) return sharpen(k, uv, pr, mapAt(2.0, uv, pr));
+        if (isK(k, 7.0)) return sharpen(k, uv, pr, mapAt(3.0, uv, pr));
+        if (isK(k, 1.0)) return sharpen(k, uv, pr, mapAt(4.0, uv, pr));
+        if (isK(k, 2.0)) { vec2 vuv = uv + vec2(uTime * 0.0006, 0.0); return sharpen(k, vuv, pr, mapAt(5.0, vuv, pr)); }
         if (isK(k, 8.0)) return mapAt(6.0, uv, pr);
         if (isK(k, 9.0)) return mapAt(7.0, uv, pr);
     }
@@ -608,8 +635,12 @@ vec3 universe(vec3 rd, vec2 sc) {
             vec3 L = normalize(uSunP - X);
             vec3 P = bodyFrame(N, hTilt, hSpin);
             vec3 alb = surface(hK, P, pr);
-            // finer grain than any map holds, when you're right up close
-            alb *= 1.0 + (fbm2o(P * 160.0) - 0.5) * 0.18 * smoothstep(250.0, 700.0, pr);
+            // finer detail than any map holds, right up close: grit on rock and land, fine streaks along the giants' bands
+            float near = smoothstep(500.0, 1400.0, pr);
+            if (near > 0.0) {
+                if (hK > 5.5 && hK < 9.5) alb *= 1.0 + (noise3(vec3(P.y * 900.0, (P.x + P.z) * 25.0, hK)) - 0.5) * 0.1 * near;
+                else if (!isK(hK, 2.0) && !isK(hK, 15.0)) alb *= 1.0 + ((fbm2o(P * 420.0) - 0.5) * 0.22 + (noise3(P * 1500.0) - 0.5) * 0.08) * near * (1.0 - gSea);
+            } else if (pr > 250.0 && hK < 5.5) alb *= 1.0 + (fbm2o(P * 160.0) - 0.5) * 0.12 * smoothstep(250.0, 700.0, pr) * (1.0 - gSea);
             float ndl = dot(N, L);
             vec4 at = atmos(hK);
             float diff = clamp((ndl + 0.12 * at.w) / (1.0 + 0.12 * at.w), 0.0, 1.0);
@@ -626,6 +657,13 @@ vec3 universe(vec3 rd, vec2 sc) {
             vec3 c = alb * (diff * 1.3 + 0.012);
             if (isK(hK, 3.0)) {
                 c += vec3(1.0, 0.9, 0.75) * pow(max(dot(N, normalize(L - rd)), 0.0), 60.0) * gSea * (1.0 - gCloud) * diff * 1.2;   // sun glint on the seas
+                // clouds cast their shadows on the ground and sea below
+                if (pr > 160.0) {
+                    vec3 Ps = bodyFrame(normalize(N + L * 0.008), hTilt, hSpin);
+                    vec2 suv = lonLat(Ps) + vec2(uTime * 0.0012, 0.0);
+                    float sh = sharpenX(suv, pr, earthX(suv, pr)).r;
+                    c *= 1.0 - 0.45 * sh * (1.0 - gCloud) * smoothstep(160.0, 320.0, pr);
+                }
                 c = mix(c, vec3(1.0) * (diff * 1.35 + 0.01), gCloud * 0.9);
                 c += vec3(1.0, 0.72, 0.38) * gNight * smoothstep(0.05, -0.2, ndl) * (1.0 - gCloud * 0.8) * 0.9;       // the cities at night
             }
@@ -1143,7 +1181,13 @@ void main() {
         canvas = c;
         gl = c.getContext('webgl', { antialias: false }) || c.getContext('experimental-webgl');
         if (!gl) return false;
-        prog = compile(VERT, FRAG);
+        // sharp 4K maps for close-ups, on devices that can take them: they need explicit detail levels (so the map never
+        // shimmers at a distance), two more texture slots and 4K textures; smaller devices keep the standard maps
+        // (memory is checked only where the browser reports it; core counts aren't reliable, Safari understates them)
+        const lowMem = navigator.deviceMemory != null && navigator.deviceMemory < 4;
+        hd.on = !!gl.getExtension('EXT_shader_texture_lod') && gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) >= 10 &&
+                gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 && !lowMem && !/[?&]nohd/.test(location.search);   // ?nohd: compare without
+        prog = compile(VERT, (hd.on ? '#extension GL_EXT_shader_texture_lod : enable\n#define HD\n' : '') + FRAG);
         skyProg = compile(VERT, SKY);
         makeTextures();
         makeSky();
@@ -1176,6 +1220,7 @@ void main() {
             // each sampler gets its own unit straight away (a 2D and a cube texture can't share one, even in the warm-up draw)
             gl.uniform1i(U.uNoise, 0); gl.uniform1i(U.uFrame, 1); gl.uniform1i(U.uSky, 2);
             gl.uniform1i(U.uAtlas, 3); gl.uniform1i(U.uAtlasS, 4); gl.uniform1i(U.uEarth, 5); gl.uniform1i(U.uEarthX, 6); gl.uniform1i(U.uRingT, 7);
+            if (hd.on) { gl.uniform1i(U.uHD, 8); gl.uniform1i(U.uHDX, 9); gl.uniform1f(U.uHDK, -1); }
             bindAll();
             ok = true;
             // the maps follow once the home page has settled
@@ -1190,7 +1235,7 @@ void main() {
     function locate() {
         ['uNoise', 'uFrame', 'uRes', 'uTime', 'uMode', 'uHole', 'uRs', 'uPull', 'uSwirl', 'uSwirlV', 'uDisk', 'uBall', 'uStrobe', 'uBang',
          'uCam', 'uRot', 'uSeed', 'uB', 'uBi', 'uRock', 'uSunP', 'uFlare', 'uNeb', 'uNebK', 'uGal', 'uGalN', 'uSkyFade', 'uWarp', 'uMaps',
-         'uAtlas', 'uAtlasS', 'uEarth', 'uEarthX', 'uRingT', 'uAura', 'uVhs', 'uRoll', 'uStatic', 'uSky', 'uSkyOn'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+         'uAtlas', 'uAtlasS', 'uEarth', 'uEarthX', 'uRingT', 'uHD', 'uHDX', 'uHDK', 'uAura', 'uVhs', 'uRoll', 'uStatic', 'uSky', 'uSkyOn'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     }
 
     let blank = null;
@@ -1203,7 +1248,57 @@ void main() {
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, maps.earth || blank);
         gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, maps.earthX || blank);
         gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, maps.ring || blank);
+        if (hd.on) {
+            gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, hd.tex || blank);
+            gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, hd.texX || blank);
+        }
         gl.activeTexture(gl.TEXTURE0);
+    }
+
+    /* ---------- sharp maps for close-ups ----------
+       Only the world you're nearest gets its 4K map, fetched as you approach and swapped in when it's ready, so nobody
+       downloads (or holds in memory) maps for worlds they never visit. */
+    const HD_FILES = { 3: ['earth.jpg', 'earth-x.jpg'], 4: ['moon.jpg'], 5: ['mars.jpg'], 6: ['jupiter.jpg'], 7: ['saturn.jpg'], 1: ['mercury.jpg'], 2: ['venus.jpg'] };
+    const hd = { on: false, kind: -1, loading: false, tex: null, texX: null, t: 0, failed: {} };
+    function hdUpload(img, t) {
+        t = t || gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return t;
+    }
+    function hdRelease(t) {                          // shrink a texture we no longer need to a single pixel
+        if (!t) return;
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    }
+    function wantHD(dt) {
+        if (!hd.on || hd.loading || !maps.on || (hd.t -= dt) > 0) return;
+        hd.t = 0.4;
+        let best = null, bestPr = 0;
+        bodies.forEach(b => {
+            if (!HD_FILES[b.kind] || hd.failed[b.kind]) return;
+            const pr = b.R / Math.max(len(sub(b.pos, cam.pos)), b.R) * 1.25 * canvas.height;
+            if (pr > bestPr) { bestPr = pr; best = b; }
+        });
+        if (!best || bestPr < 110 || best.kind === hd.kind) return;
+        const kind = best.kind;
+        hd.loading = true;
+        Promise.all(HD_FILES[kind].map(f => loadImg('media/space/hd/' + f).then(i => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => i))))
+            .then(imgs => {
+                if (!gl) return;
+                hd.tex = hdUpload(imgs[0], hd.tex);
+                if (imgs[1]) hd.texX = hdUpload(imgs[1], hd.texX); else hdRelease(hd.texX);
+                hd.kind = kind;
+            })
+            .catch(() => { hd.failed[kind] = true; })
+            .then(() => { hd.loading = false; });
     }
 
     /* the sky's cube map: 1024 a side (512 on smaller devices), painted in slices so no frame stalls */
@@ -1457,6 +1552,7 @@ void main() {
             }
             if (t >= K.explore && S.rewind == null && ui.root.hidden) { ui.root.hidden = false; showHint(); }
             updateLabel(dt);
+            wantHD(dt);
         }
 
         // rewind: the tape drags, rolls and drops, then the signal goes
@@ -1571,6 +1667,7 @@ void main() {
             gl.uniform1f(U.uSkyFade, 1 - 0.85 * mwK);
             gl.uniform1f(U.uWarp, S.warp || 0);
             gl.uniform1f(U.uMaps, maps.on ? 1 : 0);
+            if (hd.on) gl.uniform1f(U.uHDK, hd.kind);
         }
         const auraOn = S.mode === 1 ? smooth(1.5, 3.5, u.bang) : 0;
         gl.uniform3f(U.uAura, aim.x, aim.y, aim.on ? auraOn : 0);
@@ -1791,6 +1888,6 @@ void main() {
     }
     function hideHint() { if (ui.hint) ui.hint.classList.remove('on'); }
 
-    if (/[?&]debug/.test(location.search)) window.SpaceDebug = { cam, bodies, byId, aim, jumpTo, goal, maps, ctl, get S() { return S; } };   // for testing only
+    if (/[?&]debug/.test(location.search)) window.SpaceDebug = { cam, bodies, byId, aim, jumpTo, goal, maps, ctl, hd, get S() { return S; } };   // for testing only
     return { init, warm, setQuality, get ready() { return ready; }, start, step, rewind, stop, capture, K, get active() { return !!S; }, get ok() { return ok; } };
 })();
