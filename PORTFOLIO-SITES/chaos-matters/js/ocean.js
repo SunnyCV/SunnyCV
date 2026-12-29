@@ -35,6 +35,8 @@ uniform vec4  uObjQ[6];       // kind, hash, yaw, tilt
 uniform vec4  uJelly[4];      // jellyfish: position, size
 uniform vec4  uWhale;         // the big one: position, size
 uniform vec4  uWhaleD;        // its heading (xyz) and stroke phase
+uniform vec4  uRay;          // a manta ray: position, wingspan (0 = none)
+uniform vec4  uRayD;         // its heading (xyz) and wingbeat phase
 uniform vec3  uAura;
 uniform float uVhs;
 uniform float uRoll;
@@ -133,6 +135,43 @@ float objSDF(vec3 p, vec4 Q) {
 }
 
 /* ---------------- the ocean ---------------- */
+/* ---------------- sea life: shapes drawn in flat planes (fins, blades, fans are thin, so this is both right and cheap) ---------------- */
+// a fish's fins and tail, in the plane through its middle: q.x runs nose (+) to tail (-), q.y is up; body half-length L, half-height H
+float finMask(vec2 q, float sp, vec3 bs, out float rays) {
+    float L = bs.z, H = bs.y, z = q.x, y = q.y;
+    float top = H * sqrt(max(1.0 - sq(z / L), 0.0));
+    float m = 0.0;
+    rays = 0.0;
+    float tz = (-L * 0.8 - z) / (L * 0.8);                       // the tail: 0 at its root, 1 at its tip
+    if (tz > 0.0 && tz < 1.0) {
+        float hh = H * (0.22 + (sp > 2.5 && sp < 3.5 ? 1.0 : 0.9) * tz);
+        float ay = abs(y) / hh;
+        if (sp < 0.5 || (sp > 1.5 && sp < 2.5)) m = step(ay, 1.0) * (1.0 - step(0.5, tz) * step(ay, (tz - 0.5) * 1.7));   // forked
+        else if (sp < 1.5) m = step(ay, 1.0) * step(tz, 0.78 + 0.22 * ay * ay);                                         // crescent
+        else if (sp < 3.5) m = step(length(vec2(tz * 0.95, y / (H * 1.15))), 1.0);                                       // rounded fan
+        else m = step(ay, 1.0) * step(tz, 0.62 + 0.38 * ay);                                                             // a lyre
+        rays = tz;
+    }
+    // dorsal fin along the back, anal fin along the belly
+    float span = smoothstep(-L * 0.75, -L * 0.25, z) * smoothstep(L * 0.45, L * 0.05, z);
+    if (sp > 3.5) span = smoothstep(-L * 1.9, -L * 0.4, z) * smoothstep(L * 0.55, L * 0.0, z);        // angelfish fins trail far back
+    float fh = sp < 0.5 ? 0.3 : sp < 1.5 ? 0.55 : sp < 2.5 ? 0.32 : sp < 3.5 ? 0.42 : 1.5;
+    float over = (abs(y) - top * 0.9) / (H * fh * (y > 0.0 ? 1.0 : 0.8));
+    if (over > 0.0 && over < span) { m = 1.0; rays = over; }
+    return m;
+}
+
+// a manta ray's outline (x is distance out along the wing, z runs head to tail, both in wingspans)
+float mantaMask(vec2 q) {
+    float x = abs(q.x), z = q.y;
+    if (x > 1.0) return 0.0;
+    float zf = 0.35 - 0.45 * pow(x, 1.3), zb = -0.42 + 0.32 * pow(x, 0.75);
+    float m = step(zb, z) * step(z, zf);
+    m = max(m, step(0.06, x) * step(x, 0.15) * step(0.33, z) * step(z, 0.46));       // the two horn-like fins by its mouth
+    m = max(m, step(x, 0.012) * step(-1.05, z) * step(z, -0.4));                         // the whip of a tail
+    return m;
+}
+
 vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
     float t = uTime;
     vec3 L = normalize(SUN);
@@ -146,48 +185,84 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
     // seabed: march the height field
     float tHit = TMAX, kind = 0.0;
     float tt = 0.6;
+    const float TOP = -6.0;                                         // nothing on the seabed rises above this
+    if (ro.y > TOP && rd.y < 0.0) tt = max(tt, (TOP - ro.y) / rd.y);  // looking down from above it: skip the empty water
     for (int i = 0; i < 44; i++) {
         vec3 p = ro + rd * tt;
+        if (rd.y > 0.0 && p.y > TOP) break;                           // heading up past it: nothing left to hit
         float h = p.y - floorM(p.xz);
         if (h < 0.02 * tt) { kind = 1.0; tHit = tt; break; }
         tt += max(h * 0.55, 0.12 + tt * 0.012);
         if (tt > TMAX) break;
     }
 
-    // kelp: one stalk per 9-unit cell where forests grow, found by stepping through the cells the ray crosses
+    // kelp forests and sea fans: at most one per 9-unit cell, found by stepping through the cells the ray crosses.
+    // Kelp is a stalk with leafy blades; a fan is a lacy half-disc standing on the reef. Both are thin, so each is one flat shape.
     const float KC = 9.0;
     vec2 cell = floor(ro.xz / KC), stp = sign(rd.xz + 1e-6);
     vec2 rdz = abs(rd.xz) + 1e-5;
     vec2 tNext = ((cell + max(stp, 0.0)) * KC - ro.xz) / (rd.xz + stp * 1e-5);
     vec2 tDel = KC / rdz;
-    float kelpT = 1e9; vec3 kelpN = vec3(0.0); float kelpH = 0.0, kelpY = 0.0;
+    float kelpT = 1e9, kelpH = 0.0, kelpK = 0.0; vec3 kelpN = vec3(0.0); vec2 kelpQ = vec2(0.0);
     for (int i = 0; i < 12; i++) {
         vec3 hh = hash33(vec3(cell, 3.0) + uSeed * 7.0);
         float forest = smoothstep(0.58, 0.74, noise3(vec3(cell * 0.07, 2.0)));
-        if (hh.x < forest * 0.7) {
-            vec2 c = (cell + 0.2 + 0.6 * hh.yz) * KC;
-            float base = sharedFloor(c) - 1.0, height = 14.0 + 22.0 * hh.y;
-            for (int k = 0; k < 2; k++) {               // a second pass corrects for the sway at the height we hit
-                vec2 o2 = ro.xz - c;
-                float yG = k == 0 ? ro.y : kelpY;
-                float rel = clamp((yG - base) / height, 0.0, 1.0);
-                vec2 sway = vec2(sin(t * 0.7 + hh.z * 9.0 + yG * 0.18), cos(t * 0.55 + hh.y * 7.0 + yG * 0.14)) * 1.1 * rel;
-                o2 -= sway;
-                float r = 0.12 + 0.24 * smoothstep(0.05, 0.3, rel) * (0.55 + 0.45 * sin(yG * 1.9 + hh.x * 20.0));
-                float a = dot(rd.xz, rd.xz), b = dot(o2, rd.xz), cc = dot(o2, o2) - r * r;
-                float disc = b * b - a * cc;
-                if (disc < 0.0) { kelpY = -1e4; break; }
-                float th = (-b - sqrt(disc)) / a;
-                kelpY = ro.y + rd.y * th;
-                if (k == 1 && th > 0.0 && th < kelpT && kelpY > base && kelpY < base + height) {
-                    kelpT = th; kelpH = hh.x; kelpN = normalize(vec3(o2 + rd.xz * th, 0.0).xzy);
+        bool isKelp = hh.x < forest * 0.7;
+        vec2 c = (cell + 0.2 + 0.6 * hh.yz) * KC;
+        // a fan needs a reef; only the cells that could hold one look the reef up
+        bool isFan = !isKelp && hh.x > 0.55 && hh.x > 1.0 - smoothstep(0.45, 0.6, noise3(vec3(c * 0.045, 6.0))) * 0.45;
+        float ang = hh.z * 6.2832;
+        vec2 nk = vec2(cos(ang), sin(ang)), tk = vec2(-nk.y, nk.x);
+        float dn = dot(rd.xz, nk);
+        if ((isKelp || isFan) && abs(dn) > 1e-3) {
+            // quick check: where the ray crosses the plant's plane, is it anywhere near the plant?
+            float th0 = dot(c - ro.xz, nk) / dn;
+            float reach = isKelp ? 2.6 : 3.6;
+            if (th0 > -reach && th0 < min(tHit, kelpT) + reach && abs(dot(ro.xz + rd.xz * th0 - c, tk)) < reach) {
+            float base = sharedFloor(c) - (isKelp ? 1.0 : 0.3);
+            float height = isKelp ? 14.0 + 22.0 * hh.y : 1.6 + 1.8 * hh.y;
+                float yG = ro.y, th = -1.0;
+                vec2 sway = vec2(0.0);
+                for (int k = 0; k < 2; k++) {               // a second pass corrects for the sway at the height we hit
+                    float rel = clamp((yG - base) / height, 0.0, 1.0);
+                    sway = vec2(sin(t * 0.7 + hh.z * 9.0 + yG * 0.18), cos(t * 0.55 + hh.y * 7.0 + yG * 0.14)) * (isKelp ? 1.1 : 0.12) * rel;
+                    th = dot(c + sway - ro.xz, nk) / dn;
+                    yG = ro.y + rd.y * th;
+                }
+                if (th > 0.0 && th < kelpT && th < tHit && yG > base && yG < base + height) {
+                    vec2 P2 = ro.xz + rd.xz * th - c - sway;
+                    float u = dot(P2, tk), yy = yG - base;
+                    float m = 0.0;
+                    vec2 qq = vec2(-1.0, yy);
+                    if (isKelp) {
+                        m = step(abs(u), 0.07);                                 // the stalk
+                        // leafy blades, alternating sides, angled up from the stalk, their edges ruffled
+                        for (int j = 0; j < 2; j++) {
+                            if (abs(u) > 1.25) break;                       // too far out for any leaf to reach
+                            float jj = floor(yy / 1.25) - float(j);
+                            float yj = (jj + 0.5) * 1.25, side = mod(jj, 2.0) * 2.0 - 1.0;
+                            vec2 lq = vec2(u * side, yy - yj);
+                            lq = vec2(lq.x * 0.8 + lq.y * 0.6, -lq.x * 0.6 + lq.y * 0.8) - vec2(0.72, 0.0);
+                            float rr = length(lq / vec2(0.72, 0.17 + 0.03 * sin(lq.x * 22.0 + jj)));
+                            if (rr < 1.0 && jj >= 1.0) { m = 1.0; qq = lq; }
+                        }
+                    } else {
+                        // a sea fan: a lacy half-disc of branches
+                        float r = length(vec2(u, yy)) / height;
+                        if (r < 1.0) {
+                            float web = texture2D(uDetail, vec2(u, yy) * 0.23 + hh.xy).b;
+                            m = step(0.38, web + (1.0 - r) * 0.15) * step(r, 0.97);
+                            qq = vec2(r, web);
+                        }
+                    }
+                    if (m > 0.5) { kelpT = th; kelpH = hh.x + hh.y; kelpK = isKelp ? 2.0 : 4.0; kelpQ = qq; kelpN = normalize(vec3(nk.x, 0.0, nk.y) * -sign(dn)); }
                 }
             }
         }
         if (min(tNext.x, tNext.y) > min(tHit, kelpT)) break;
         if (tNext.x < tNext.y) { tNext.x += tDel.x; cell.x += stp.x; } else { tNext.y += tDel.y; cell.y += stp.y; }
     }
-    if (kelpT < tHit) { tHit = kelpT; kind = 2.0; }
+    if (kelpT < tHit) { tHit = kelpT; kind = kelpK; }
 
     // stone, temples and the rare wreck: sphere-traced only where the ray meets their bounds
     vec3 objP = vec3(0.0); vec4 objQ = vec4(0.0); float objS = 1.0;
@@ -271,17 +346,42 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
             base = mix(base, mix(vec3(0.15, 0.38, 0.12), vec3(0.32, 0.48, 0.16), n3), grass * smoothstep(0.35, 0.7, n2));
             base *= 0.85 + 0.3 * n3;
             base *= mix(1.0, 0.6 + 0.4 * (1.0 - smoothstep(0.3, 0.65, D2.g)), rocky * fineK);   // shade in the gaps between stones
+            // starfish on the sand and the rocks
+            {
+                vec2 sq0 = p.xz * 0.55, sid = floor(sq0);
+                vec3 sh3 = hash33(vec3(sid, 9.0) + uSeed);
+                if (sh3.x > 0.94 && fineK > 0.0 && cm < 0.3) {
+                    vec2 d = (fract(sq0) - 0.25 - 0.5 * sh3.yz) / 0.16;
+                    float r = length(d), a = atan(d.y, d.x) + sh3.y * 6.28;
+                    float arm = 0.32 + 0.68 * pow(0.5 + 0.5 * cos(a * 5.0), 2.2);
+                    float sm = smoothstep(arm, arm - 0.08, r);
+                    if (sm > 0.0) {
+                        vec3 sc = sh3.z < 0.4 ? vec3(1.0, 0.42, 0.15) : sh3.z < 0.75 ? vec3(0.9, 0.2, 0.25) : vec3(0.55, 0.3, 0.8);
+                        sc *= 0.85 + 0.15 * step(0.5, fract(r * 9.0 + a)) + 0.2 * (1.0 - r / arm);     // a bumpy skin
+                        base = mix(base, sc * 1.25, sm * fineK);
+                        N.xz += d / max(r, 0.05) * 0.35 * sm * fineK * (r / arm);
+                    }
+                }
+            }
             N = normalize(N);
         } else if (kind < 2.5) {
-            N = normalize(kelpN + vec3(0.0, 0.6, 0.0));
-            float vein = noise3(p * vec3(1.5, 4.0, 1.5));
-            base = mix(vec3(0.35, 0.42, 0.08), vec3(0.62, 0.48, 0.12), kelpH) * (0.7 + 0.6 * vein);
-            // veins running the length of the blade, darker edges, and the odd spot of age
-            float ang = atan(kelpN.z, kelpN.x);
-            float streak = texture2D(uDetail, vec2(ang * 0.6 + kelpH * 7.0, p.y * 0.035)).a;
-            base *= 0.8 + 0.45 * smoothstep(0.55, 0.9, streak);
-            base *= 0.6 + 0.4 * abs(dot(kelpN, rd));
-            base = mix(base, base * vec3(0.55, 0.45, 0.2), smoothstep(0.7, 0.8, noise3(p * vec3(3.0, 1.2, 3.0) + kelpH * 9.0)) * 0.6);
+            // kelp: an olive-gold stalk and leafy blades with a bright midrib, lit through by the sun
+            N = kelpN;
+            vec3 kc = mix(vec3(0.42, 0.45, 0.1), vec3(0.66, 0.5, 0.14), fract(kelpH));
+            if (kelpQ.x < -0.5) base = kc * 0.55;
+            else {
+                float along = kelpQ.x / 0.72;
+                float vein = exp(-sq(kelpQ.y / 0.018)) * 0.35 + (0.5 + 0.5 * sin(along * 30.0 + kelpQ.y * 60.0)) * 0.08;
+                base = kc * (0.75 + vein + 0.25 * (1.0 - abs(along)));
+                base = mix(base, base * vec3(0.55, 0.45, 0.2), smoothstep(0.7, 0.8, noise3(p * vec3(3.0, 1.2, 3.0) + kelpH * 9.0)) * 0.5);
+                N = normalize(N + vec3(0.0, 0.25 * sin(along * 9.0), 0.0));
+            }
+        } else if (kind > 3.5) {
+            // a sea fan: purple, crimson, orange or gold, its branches thicker toward the foot
+            N = kelpN;
+            float fh = fract(kelpH * 3.7);
+            vec3 fc = fh < 0.3 ? vec3(0.62, 0.22, 0.85) : fh < 0.55 ? vec3(0.9, 0.18, 0.3) : fh < 0.8 ? vec3(1.0, 0.5, 0.15) : vec3(1.0, 0.82, 0.25);
+            base = fc * (0.65 + 0.5 * kelpQ.y) * (0.8 + 0.3 * (1.0 - kelpQ.x)) * 1.3;
         } else {
             vec3 lp = (p - objP) / objS;
             lp.xz = rot(objQ.z) * lp.xz; lp.xy = rot(objQ.w) * lp.xy;
@@ -302,7 +402,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
         vec2 cq = p.xz + L.xz / L.y * (-p.y);
         vec3 cau = causticRGB(cq, t) * smoothstep(-95.0, -8.0, p.y) * max(N.y, 0.0);
         vec3 lit = base * sunAt(p.y) * (diff * 1.15 + cau * 1.2) + base * waterTint(p.y) * 0.5;
-        if (kind > 1.5 && kind < 2.5) lit += base * vec3(1.1, 1.2, 0.5) * (0.35 + 0.9 * pow(max(dot(rd, L), 0.0), 2.0)) * sunAt(p.y) * 0.8;   // light glowing through the blades   // light through the blades
+        if (kind > 1.5 && (kind < 2.5 || kind > 3.5)) lit += base * vec3(1.1, 1.2, 0.5) * (0.35 + 0.9 * pow(max(dot(rd, L), 0.0), 2.0)) * sunAt(p.y) * 0.8;   // light glowing through the blades   // light through the blades
         // the water between us and it
         vec3 tr = exp(-ABS * tHit * (1.0 + 0.6 * smoothstep(-20.0, -140.0, ro.y)));
         col = lit * tr + bgW * (1.0 - tr);
@@ -319,6 +419,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
             float window = smoothstep(0.62, 0.72, cw);
             vec3 sky = mix(vec3(0.55, 0.85, 0.95), vec3(1.0, 0.98, 0.9), pow(max(dot(normalize(rd + vec3(wv.x, 0.0, wv.y) * 0.25), L), 0.0), 24.0));
             vec3 mirror = waterTint(-8.0) * (0.7 + 0.35 * caustic(sp * 0.6, t));
+            sky += vec3(1.0, 0.96, 0.85) * pow(max(dot(normalize(rd + vec3(wv.x, 0.0, wv.y) * 0.2), L), 0.0), 700.0) * 5.0;   // the sun itself
             vec3 sc = mix(mirror, sky * 1.6, window);
             vec3 tr = exp(-ABS * ts);
             col = sc * tr + col * 0.15 * (1.0 - tr) + bgW * (1.0 - tr) * 0.85;
@@ -329,134 +430,286 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
     {
         float shafts = 0.0;
         float lim = min(tHit, 46.0);
-        for (int i = 0; i < 7; i++) {
-            float s = (float(i) + 0.5) / 7.0 * lim;
+        for (int i = 0; i < 6; i++) {
+            float s = (float(i) + 0.25 + 0.5 * hash(gl_FragCoord.xy)) / 6.0 * lim;
             vec3 q = ro + rd * s;
             vec2 sq2 = q.xz + L.xz / L.y * (-q.y);
             float beam = smoothstep(0.35, 0.85, texture2D(uDetail, sq2 * 0.0112 + vec2(t * 0.0009, t * 0.0006)).r * 0.75 + texture2D(uDetail, sq2 * 0.029 + vec2(0.5 - t * 0.0016, t * 0.0011)).r * 0.5);
             shafts += beam * exp(min(q.y, 0.0) * 0.03) * exp(-s * 0.03);
         }
-        col += vec3(0.6, 0.9, 0.92) * shafts / 7.0 * (0.3 + 0.9 * pow(max(dot(rd, L), 0.0), 2.0)) * 0.9;
+        col += vec3(0.6, 0.9, 0.92) * shafts / 6.0 * (0.3 + 0.9 * pow(max(dot(rd, L), 0.0), 2.0)) * 0.9;
     }
 
-    // schools of fish in the nearest cells, each a sleek little body turning together
+    // schools of fish in the nearest cells: five kinds, each a body with real fins and a tail that beats
     {
         const float FC = 12.0;
         vec3 fc0 = floor(ro / FC - 0.5);
-        for (int x = 0; x <= 1; x++)
-        for (int y = 0; y <= 1; y++)
-        for (int z = 0; z <= 1; z++) {
-            vec3 id = fc0 + vec3(float(x), float(y), float(z));
+        for (int ix = 0; ix <= 1; ix++)
+        for (int iy = 0; iy <= 1; iy++)
+        for (int iz = 0; iz <= 1; iz++) {
+            vec3 id = fc0 + vec3(float(ix), float(iy), float(iz));
             vec3 h = hash33(id * 1.3 + uSeed * 3.0);
             if (h.x < 0.3) continue;
             vec3 cen = (id + 0.5) * FC + (h - 0.5) * 5.0;
-            if (cen.y > -2.0 || cen.y < sharedFloor(cen.xz) + 3.0) continue;
+            if (cen.y > -2.0) continue;
             { vec3 oc = ro - cen; float b = dot(oc, rd), c = dot(oc, oc) - 36.0; if (b * b - c < 0.0 || -b - sqrt(max(b * b - c, 0.0)) > tHit) continue; }
-            float spd = 0.25 + 0.2 * h.y, ph = h.z * 6.28;
-            // a few kinds of fish: silver shoals, yellow tangs, blue chromis, orange clownish ones with white bands
-            float kindF = floor(h.y * 4.0);
-            vec3 back = kindF < 1.0 ? vec3(0.25, 0.38, 0.5) : kindF < 2.0 ? vec3(1.0, 0.82, 0.18) : kindF < 3.0 ? vec3(0.18, 0.45, 1.0) : vec3(1.0, 0.45, 0.12);
-            vec3 belly = kindF < 1.0 ? vec3(0.85, 0.9, 0.95) : mix(back, vec3(1.0), 0.35);
-            float scale = kindF < 1.0 ? 0.75 : 1.0 + 0.4 * h.x;
-            for (int f = 0; f < 7; f++) {
+            if (cen.y < sharedFloor(cen.xz) + 3.0) continue;              // (checked last: it's the costly one)
+            // 0 silver sardines, 1 yellow tangs, 2 blue tangs, 3 clownfish, 4 angelfish; bs = half-width, half-height, half-length
+            float sp = floor(h.y * 5.0);
+            vec3 bs = sp < 0.5 ? vec3(0.06, 0.09, 0.34) : sp < 1.5 ? vec3(0.05, 0.2, 0.27) : sp < 2.5 ? vec3(0.065, 0.15, 0.3) : sp < 3.5 ? vec3(0.085, 0.13, 0.28) : vec3(0.045, 0.24, 0.22);
+            float scale = sp < 0.5 ? 0.7 : 0.95 + 0.4 * h.x;
+            float spd = (sp < 0.5 ? 0.42 : 0.22) + 0.12 * h.z, ph = h.z * 6.28;
+            for (int f = 0; f < 8; f++) {
                 float ff = float(f);
                 vec3 o = hash33(id + ff * 17.3) - 0.5;
-                float a = t * spd + ph + ff * 0.35 + o.x * 2.0;
+                float a = t * spd + ph + ff * (sp < 0.5 ? 0.22 : 0.35) + o.x * 2.0;
                 float rr = 2.2 + 1.6 * o.y;
                 vec3 fp = cen + vec3(cos(a) * rr, o.z * 2.0 + sin(a * 1.7) * 0.4, sin(a) * rr);
                 vec3 fw = normalize(vec3(-sin(a), 0.1 * cos(a * 1.7), cos(a)));
                 vec3 fr = normalize(cross(vec3(0.0, 1.0, 0.0), fw)), fu = cross(fw, fr);
                 vec3 oc = ro - fp;
                 vec3 lo0 = vec3(dot(oc, fr), dot(oc, fu), dot(oc, fw)), ld0 = vec3(dot(rd, fr), dot(rd, fu), dot(rd, fw));
-                float wag = sin(t * 9.0 + ff * 1.7 + h.z * 6.0);
-                float best = 1e9; vec3 bn = vec3(0.0); float part = 0.0;
-                for (int k = 0; k < 3; k++) {
-                    vec3 sz = (k == 0 ? vec3(0.10, 0.15, 0.36) : vec3(0.012, 0.03, 0.12)) * scale;
-                    vec3 off = k == 0 ? vec3(wag * 0.02, 0.0, 0.0) : vec3(wag * 0.08 * scale, (k == 1 ? 0.07 : -0.07) * scale, -0.43 * scale);
-                    vec3 lo = lo0 - off, ld = ld0;
-                    if (k > 0) {                                     // each lobe angles away from the other
-                        float ang = k == 1 ? 0.65 : -0.65;
-                        lo.yz = rot(ang) * lo.yz; ld.yz = rot(ang) * ld.yz;
+                // quick reject: does the ray pass anywhere near this fish?
+                { float tc0 = -dot(lo0, ld0); vec3 cp = lo0 + ld0 * tc0; if (tc0 < 0.0 || dot(cp, cp) > sq(scale * (bs.z * 2.6 + 0.12))) continue; }
+                float wag = sin(t * (sp < 0.5 ? 15.0 : 8.0) + ff * 1.7 + h.z * 6.0);
+                vec3 sz = bs * scale;
+                vec3 lo = (lo0 - vec3(wag * 0.012 * scale, 0.0, 0.0)) / sz, ld = ld0 / sz;
+                float A2 = dot(ld, ld), B = dot(lo, ld), C = dot(lo, lo) - 1.0, D = B * B - A2 * C;
+                float tb = 1e9;
+                if (D > 0.0) { tb = (-B - sqrt(D)) / A2; if (tb < 0.0) tb = 1e9; }
+                // fins and tail, in the plane through its middle, bent by the beat of the tail
+                float shr = wag * 0.4, z0 = -bs.z * 0.3 * scale;
+                float den = ld0.x - shr * ld0.z, tf = 1e9, rays = 0.0;
+                if (abs(den) > 1e-4) {
+                    float tp = (shr * (lo0.z - z0) - lo0.x) / den;
+                    if (tp > 0.0 && tp < min(tb, tHit)) {
+                        vec3 P = lo0 + ld0 * tp;
+                        if (finMask(P.zy / scale, sp, bs, rays) > 0.5) tf = tp;
                     }
-                    lo /= sz; ld /= sz;
-                    float A2 = dot(ld, ld), B = dot(lo, ld), C = dot(lo, lo) - 1.0, D = B * B - A2 * C;
-                    if (D < 0.0) continue;
-                    float th = (-B - sqrt(D)) / A2;
-                    if (th > 0.0 && th < best) { best = th; bn = normalize(lo + ld * th); part = float(k); }
                 }
+                float best = min(tb, tf);
                 if (best > tHit) continue;
-                float stripe = kindF > 2.5 ? step(0.82, fract((lo0.z + ld0.z * best) / scale * 3.2 + 0.3)) : 0.0;
-                vec3 bodyC = mix(belly, back, smoothstep(-0.3, 0.5, bn.y));
-                bodyC = mix(bodyC, vec3(1.0), stripe);
-                if (part > 0.5) bodyC = back * 0.9;
-                // scales, a lateral line, an eye, and a pearly sheen at the edges
-                vec3 lh = (lo0 + ld0 * best) / scale;
-                if (part < 0.5) {
-                    float scl = sin(lh.z * 95.0 + sin(lh.y * 95.0) * 1.6) * sin(lh.y * 95.0 + lh.z * 30.0);
-                    bodyC *= 0.88 + 0.12 * scl;
-                    bodyC *= 1.0 - 0.3 * exp(-sq(lh.y / 0.008)) * step(lh.z, 0.25);
-                    float eye = length(vec2(lh.y - 0.04, lh.z - 0.25));
-                    bodyC = mix(bodyC, vec3(0.02), smoothstep(0.026, 0.018, eye));
-                    bodyC += vec3(0.9) * smoothstep(0.009, 0.0, length(vec2(lh.y - 0.048, lh.z - 0.256)));
-                }
-                vec3 body = bodyC * (0.45 + 0.6 * max(bn.y, 0.0) + 0.2 * abs(bn.x));
-                body += vec3(1.0) * pow(max(bn.y, 0.0), 8.0) * (kindF < 1.0 ? 0.6 : 0.25);     // the flash of scales in the light
-                body += vec3(0.35, 0.75, 0.85) * pow(1.0 - abs(bn.x), 3.0) * 0.12 * (part < 0.5 ? 1.0 : 0.0);
-                body *= sunAt(fp.y) * 1.05 + waterTint(fp.y) * 0.45;
                 vec3 tr = exp(-ABS * best);
-                col = body * tr + bgW * (1.0 - tr);
-                tHit = best;
+                vec3 light = sunAt(fp.y) * 1.05 + waterTint(fp.y) * 0.45;
+                if (tb < tf) {
+                    vec3 nl = normalize((lo + ld * tb) / sz);
+                    vec3 nW = fr * nl.x + fu * nl.y + fw * nl.z;
+                    vec3 lh = (lo0 + ld0 * tb) / scale;                     // on the fish, in fish units
+                    float z = lh.z, y = lh.y;
+                    vec3 bodyC;
+                    if (sp < 0.5) {                                          // sardine: dark blue back, silver flanks, an iridescent stripe
+                        bodyC = mix(vec3(0.86, 0.9, 0.95), vec3(0.12, 0.28, 0.4), smoothstep(-0.01, 0.05, y));
+                        bodyC += vec3(0.25, 0.55, 0.6) * exp(-sq((y - 0.012) / 0.01)) * 0.6;
+                    } else if (sp < 1.5) {                                   // yellow tang, with its white spine by the tail
+                        bodyC = vec3(1.0, 0.86, 0.04) * 1.15;
+                        bodyC = mix(bodyC, vec3(1.0), smoothstep(0.022, 0.012, length(vec2(y, z + bs.z * 0.78))));
+                    } else if (sp < 2.5) {                                   // blue tang: royal blue, a black swoop, a yellow tail
+                        bodyC = vec3(0.12, 0.32, 0.95);
+                        float sw = y - 0.05 * sin((z + 0.05) * 9.0) - 0.015;
+                        bodyC = mix(bodyC, vec3(0.03, 0.04, 0.08), step(abs(sw), 0.03) * step(-bs.z * 0.7, z) * step(z, bs.z * 0.55));
+                        bodyC = mix(bodyC, vec3(0.03, 0.04, 0.08), smoothstep(0.05, 0.03, length(vec2(y * 1.6 - 0.02, z + bs.z * 0.15))));
+                        bodyC = mix(bodyC, vec3(1.0, 0.85, 0.15), smoothstep(-bs.z * 0.72, -bs.z * 0.85, z));
+                    } else if (sp < 3.5) {                                   // clownfish: orange, three white bands edged in black
+                        bodyC = vec3(1.0, 0.42, 0.04) * 1.15;
+                        float d = min(min(abs(z - bs.z * 0.48), abs(z + bs.z * 0.05)), abs(z + bs.z * 0.72));
+                        bodyC = mix(bodyC, vec3(0.04), step(d, 0.05));
+                        bodyC = mix(bodyC, vec3(1.0), step(d, 0.036));
+                    } else {                                                 // angelfish: silver, with bold black bars
+                        bodyC = vec3(0.88, 0.88, 0.82);
+                        float d = min(abs(z - bs.z * 0.35), abs(z + bs.z * 0.25));
+                        bodyC = mix(bodyC, vec3(0.06, 0.05, 0.05), step(d, 0.028) * 0.9);
+                        bodyC = mix(bodyC, vec3(1.0, 0.8, 0.35), smoothstep(0.12, 0.2, y) * 0.5);
+                    }
+                    // scales, the gill cover, and an eye with a gold iris and a glint
+                    bodyC *= 0.95 + 0.05 * sin(z * 260.0 + sin(y * 260.0) * 1.6) * sin(y * 260.0 + z * 60.0);
+                    bodyC *= 1.0 - 0.25 * smoothstep(0.006, 0.0, abs(length(vec2(y * 0.9, z - bs.z * 0.55)) - bs.y * 0.6)) * step(z, bs.z * 0.55);
+                    vec2 ep = vec2(z - bs.z * 0.68, y - bs.y * 0.22);
+                    float er = length(ep);
+                    bodyC = mix(bodyC, vec3(0.75, 0.6, 0.2), smoothstep(0.03, 0.026, er));
+                    bodyC = mix(bodyC, vec3(0.01), smoothstep(0.022, 0.017, er));
+                    bodyC += vec3(1.0) * smoothstep(0.008, 0.002, length(ep - vec2(0.006, 0.008)));
+                    float dl = max(dot(nW, L), 0.0);
+                    vec3 body = bodyC * (0.38 + 0.75 * dl + 0.15 * max(nW.y, 0.0));
+                    body += vec3(1.0) * pow(max(dot(reflect(rd, nW), L), 0.0), 24.0) * (sp < 0.5 ? 0.9 : 0.35);   // the flash of scales
+                    body += vec3(0.35, 0.75, 0.85) * pow(1.0 - abs(dot(nW, rd)), 3.0) * 0.18;                       // a pearly rim
+                    col = body * light * tr + bgW * (1.0 - tr);
+                    tHit = tb;
+                } else {
+                    // fins: thin and lit through, with fine rays; some kinds have them edged or banded in black
+                    float zf = (lo0.z + ld0.z * tf) / scale, yf = (lo0.y + ld0.y * tf) / scale;
+                    vec3 fc = sp < 0.5 ? vec3(0.75, 0.85, 0.9) : sp < 1.5 ? vec3(1.0, 0.86, 0.06) * 1.1 : sp < 2.5 ? vec3(0.08, 0.12, 0.35) : sp < 3.5 ? vec3(1.0, 0.5, 0.12) : vec3(0.92, 0.9, 0.8);
+                    if (sp > 1.5 && sp < 2.5 && zf < -bs.z * 0.8) fc = vec3(1.0, 0.85, 0.15);
+                    if (sp > 2.5 && sp < 3.5 && rays > 0.82) fc = vec3(0.04);
+                    if (sp > 3.5) fc = mix(fc, vec3(0.06), step(0.5, fract(rays * 3.0)) * 0.6);
+                    fc *= 0.8 + 0.2 * sin(atan(yf, zf + bs.z * 0.3) * 60.0);
+                    float alpha = sp < 0.5 ? 0.55 : 0.85;
+                    vec3 fin = fc * (0.5 + 0.6 * abs(dot(fu, L))) + fc * 0.35 * pow(max(dot(rd, L), 0.0), 2.0);
+                    col = mix(col, fin * light * tr + bgW * (1.0 - tr), alpha);
+                    if (alpha > 0.7) tHit = tf;
+                }
             }
         }
     }
 
-    // the big one: a whale gliding through the haze
+    // the big one: a humpback gliding through the haze, long pectoral fins sweeping, its fluke beating
     if (uWhale.w > 0.0) {
+        float W = uWhale.w;
         vec3 fw = normalize(uWhaleD.xyz), fr = normalize(cross(vec3(0.0, 1.0, 0.0), fw)), fu = cross(fw, fr);
         vec3 oc = ro - uWhale.xyz;
-        vec3 lo = vec3(dot(oc, fr), dot(oc, fu), dot(oc, fw));
+        vec3 lo = vec3(dot(oc, fr), dot(oc, fu), dot(oc, fw)) / W;          // measured in whale lengths
         vec3 ld = vec3(dot(rd, fr), dot(rd, fu), dot(rd, fw));
-        float best = 1e9;
-        for (int k = 0; k < 2; k++) {
-            vec3 sz = k == 0 ? vec3(0.22, 0.2, 1.0) * uWhale.w : vec3(0.55, 0.035, 0.12) * uWhale.w;   // body, then the flukes
-            vec3 off = k == 0 ? vec3(0.0) : vec3(0.0, sin(uWhaleD.w) * 0.08 * uWhale.w, -1.02 * uWhale.w);
-            vec3 a = (lo - off) / sz, b = ld / sz;
+        float best = 1e9, part = 0.0;
+        vec3 bnl = vec3(0.0, 1.0, 0.0);
+        {   // the body
+            vec3 sz = vec3(0.21, 0.19, 1.0), a = lo / sz, b = ld / sz;
             float A2 = dot(b, b), B = dot(a, b), C = dot(a, a) - 1.0, D = B * B - A2 * C;
-            if (D > 0.0) { float th = (-B - sqrt(D)) / A2; if (th > 0.0) best = min(best, th); }
+            if (D > 0.0) { float th = (-B - sqrt(D)) / A2; if (th > 0.0) { best = th; bnl = normalize((a + b * th) / sz); } }
         }
-        if (best < tHit) {
-            vec3 q = ro + rd * best;
-            // dark and mottled on top, pale below, with long grooves down the throat
-            vec3 wl = (lo + ld * best) / uWhale.w;
-            float belly = smoothstep(0.02, -0.12, wl.y);
-            float mott = noise3(wl * vec3(9.0, 9.0, 3.0));
-            vec3 skin = mix(vec3(0.14, 0.18, 0.24) * (0.8 + 0.4 * mott), vec3(0.55, 0.6, 0.62), belly);
-            skin *= 1.0 - 0.35 * belly * step(0.5, fract(wl.x * 38.0)) * step(0.1, wl.z);
-            skin = mix(skin, vec3(0.75, 0.73, 0.68), smoothstep(0.72, 0.8, noise3(wl * 14.0)) * (1.0 - belly) * 0.6);   // barnacles
-            vec3 body = skin * (sunAt(q.y) * (0.55 + 0.6 * (1.0 - belly)) + 0.2);
-            vec3 tr = exp(-ABS * best * 0.8);
+        {   // the fluke: a wide notched crescent, rising and falling
+            float beat = sin(uWhaleD.w) * 0.25;
+            vec3 n = vec3(0.0, cos(beat), sin(beat)), c = vec3(0.0, sin(uWhaleD.w) * 0.06, -1.0);
+            float dn = dot(ld, n);
+            if (abs(dn) > 1e-4) {
+                float th = dot(c - lo, n) / dn;
+                if (th > 0.0 && th < best) {
+                    vec3 P = lo + ld * th - c;
+                    float x = abs(P.x), zz = dot(P, vec3(0.0, -n.z, n.y));
+                    float le = 0.04 - 0.12 * x, te = le - 0.16 * (1.0 - sq(x / 0.5)) + 0.05 * smoothstep(0.08, 0.0, x);
+                    if (x < 0.5 && zz < le && zz > te) { best = th; part = 1.0; }
+                }
+            }
+        }
+        for (int sdd = 0; sdd < 2; sdd++) {   // the pectoral fins: a third of its length, scalloped along the front edge
+            float side = float(sdd) * 2.0 - 1.0;
+            float flap = sin(uWhaleD.w * 0.5 + 1.0) * 0.15;
+            vec3 root = vec3(0.17 * side, -0.07, 0.32);
+            vec3 dir = normalize(vec3(side, -0.35 + flap, -0.45));
+            vec3 n = normalize(cross(dir, vec3(0.0, 0.0, 1.0)));
+            float dn = dot(ld, n);
+            if (abs(dn) > 1e-4) {
+                float th = dot(root - lo, n) / dn;
+                if (th > 0.0 && th < best) {
+                    vec3 P = lo + ld * th - root;
+                    float u = dot(P, dir), v = dot(P, normalize(cross(n, dir)));
+                    float w = 0.055 * sqrt(max(1.0 - u / 0.33, 0.0)) * (1.0 + 0.18 * sin(u * 110.0) * step(0.0, v));
+                    if (u > 0.0 && u < 0.33 && abs(v) < w) { best = th; part = 2.0; }
+                }
+            }
+        }
+        float tW = best * W;
+        if (tW < tHit) {
+            vec3 q = ro + rd * tW, wl = lo + ld * best;
+            vec3 skin;
+            if (part < 0.5) {
+                float belly = smoothstep(0.02, -0.12, wl.y);
+                float mott = noise3(wl * vec3(9.0, 9.0, 3.0));
+                skin = mix(vec3(0.13, 0.16, 0.21) * (0.8 + 0.4 * mott), vec3(0.6, 0.63, 0.64), belly);
+                skin *= 1.0 - 0.35 * belly * step(0.5, fract(wl.x * 38.0)) * step(0.1, wl.z);                          // throat grooves
+                skin = mix(skin, vec3(0.72, 0.7, 0.66), smoothstep(0.8, 0.86, noise3(wl * vec3(60.0, 60.0, 30.0))) * smoothstep(0.35, 0.7, wl.z) * (1.0 - belly) * 0.7);   // barnacles, mostly on the head
+                skin *= 1.0 - 0.25 * smoothstep(0.7, 0.85, noise3(wl * 40.0)) * step(0.55, wl.z) * (1.0 - belly);      // the knobbly head
+                vec3 nW = fr * bnl.x + fu * bnl.y + fw * bnl.z;
+                skin *= 0.7 + 0.6 * max(dot(nW, L), 0.0);
+            } else {
+                skin = mix(vec3(0.14, 0.17, 0.22), vec3(0.72, 0.74, 0.74), part > 1.5 ? 0.55 : 0.25) * (0.85 + 0.3 * noise3(wl * 30.0));
+            }
+            vec3 body = skin * (sunAt(q.y) * 0.9 + 0.2);
+            vec3 tr = exp(-ABS * tW * 0.8);
             col = body * tr + bgW * (1.0 - tr);
-            tHit = best;
+            tHit = tW;
         }
     }
 
-    // jellyfish: soft glowing bells trailing light, mostly in the deep
+    // a manta ray gliding over the reef on slow wingbeats
+    if (uRay.w > 0.0) {
+        float R = uRay.w;
+        vec3 fw = normalize(uRayD.xyz), fr = normalize(cross(vec3(0.0, 1.0, 0.0), fw)), fu = cross(fw, fr);
+        vec3 oc = ro - uRay.xyz;
+        vec3 lo = vec3(dot(oc, fr), dot(oc, fu), dot(oc, fw)) / R, ld = vec3(dot(rd, fr), dot(rd, fu), dot(rd, fw));
+        float best = 1e9, upw = 0.0;
+        vec2 mq = vec2(0.0); vec3 mn = vec3(0.0, 1.0, 0.0);
+        float flap = sin(uRayD.w) * 0.38;
+        for (int s = 0; s < 2; s++) {           // each wing hinges at the body
+            float sd = float(s) * 2.0 - 1.0;
+            vec3 e = vec3(sd * cos(flap), sin(flap), 0.0), n = vec3(-sin(flap), sd * cos(flap), 0.0);
+            float dn = dot(ld, n);
+            if (abs(dn) < 1e-4) continue;
+            float th = -dot(lo, n) / dn;
+            if (th <= 0.0 || th >= best) continue;
+            vec3 P = lo + ld * th;
+            float xx = dot(P, e);
+            if (xx < -0.02) continue;
+            vec2 q = vec2(xx, P.z);
+            if (mantaMask(q) > 0.5) { best = th; mq = q; mn = n * -sign(dn); upw = dot(ld, n * sd); }
+        }
+        float tR = best * R;
+        if (tR < tHit) {
+            vec3 q3 = ro + rd * tR;
+            bool topSide = upw < 0.0;                                         // looking down on its back
+            float xx = abs(mq.x);
+            vec3 skin = topSide ? vec3(0.07, 0.09, 0.12) : vec3(0.85, 0.86, 0.86);
+            if (topSide) skin = mix(skin, vec3(0.75, 0.76, 0.75), smoothstep(0.1, 0.0, length(vec2(xx - 0.3, (mq.y - 0.1) * 1.6)) - 0.08) * 0.8);   // pale shoulder marks
+            else skin = mix(skin, vec3(0.1), max(smoothstep(0.82, 1.0, xx), smoothstep(0.025, 0.0, length(vec2(xx - 0.1, mq.y + 0.06)) - 0.02) * 0.7));
+            skin *= 0.9 + 0.15 * noise3(vec3(mq * 20.0, 1.0));
+            vec3 nW = fr * mn.x + fu * mn.y + fw * mn.z;
+            vec3 body = skin * (0.45 + 0.7 * max(dot(nW, L), 0.0)) * (sunAt(q3.y) * 0.95 + 0.25);
+            vec3 tr = exp(-ABS * tR * 0.8);
+            col = body * tr + bgW * (1.0 - tr);
+            tHit = tR;
+        }
+    }
+
+    // jellyfish: translucent pulsing bells with glowing rims, frilly arms and long trailing tentacles
     for (int i = 0; i < 4; i++) {
         vec4 J = uJelly[i];
         if (J.w <= 0.0) continue;
+        float s = J.w;
         vec3 oc = J.xyz - ro;
         float tc = dot(oc, rd);
-        if (tc < 0.0 || tc > tHit) continue;
-        float dm = length(oc - rd * tc);
-        float pulse = 0.85 + 0.15 * sin(t * 1.6 + float(i) * 2.0);
-        vec3 jc = mix(vec3(0.45, 0.75, 1.0), vec3(1.0, 0.5, 0.85), fract(J.w * 7.3));
-        float bell = exp(-sq(dm / (J.w * pulse))) ;
-        // trailing tentacles below the bell
-        vec3 below = ro + rd * tc - J.xyz;
-        float tent = exp(-sq(length(below.xz) / (J.w * 0.35))) * smoothstep(0.0, -J.w * 0.3, below.y) * smoothstep(-J.w * 4.0, -J.w * 0.5, below.y);
-        tent *= 0.6 + 0.4 * sin(below.y * 6.0 / J.w + t * 2.0);
-        float deep = 0.35 + 0.65 * smoothstep(-20.0, -90.0, J.y);
-        col += jc * (bell * 0.7 + tent * 0.35) * exp(-tc * 0.035) * deep;
+        if (tc < 0.0 || tc - s * 5.0 > tHit || length(oc - rd * tc) > s * 5.0) continue;
+        float pulse = sin(t * 1.6 + float(i) * 2.0);
+        vec3 jc = mix(vec3(0.45, 0.78, 1.0), vec3(1.0, 0.5, 0.85), fract(s * 7.3));
+        float fade = exp(-tc * 0.03) * (0.4 + 0.6 * smoothstep(-20.0, -90.0, J.y));
+        // the bell: the top half of a squashed sphere that breathes in and out
+        vec3 sz = vec3(1.0 - 0.1 * pulse, 0.7 + 0.12 * pulse, 1.0 - 0.1 * pulse) * s;
+        vec3 a = (ro - J.xyz) / sz, b = rd / sz;
+        float A2 = dot(b, b), B = dot(a, b), C = dot(a, a) - 1.0, D = B * B - A2 * C;
+        if (D > 0.0) {
+            float r0 = sqrt(D);
+            float th = (-B - r0) / A2;
+            vec3 pE = a + b * th;
+            if (pE.y < -0.05) { th = (-B + r0) / A2; pE = a + b * th; }       // from below: looking up into the bell
+            if (th > 0.0 && th < tHit && pE.y > -0.05) {
+                vec3 nE = normalize(pE / sz);
+                float rim = pow(1.0 - abs(dot(nE, rd)), 2.0);
+                float ang = atan(pE.z, pE.x);
+                float canals = 0.5 + 0.5 * cos(ang * 8.0);
+                float gon = smoothstep(0.6, 1.0, cos(ang * 4.0)) * smoothstep(0.65, 0.25, length(pE.xz)) * step(0.15, pE.y);
+                float edge = smoothstep(0.15, -0.05, pE.y);
+                col += jc * (0.12 + rim * 0.9 + canals * rim * 0.25 + gon * 0.4 + edge * 0.6) * fade;
+            }
+        }
+        // eight tentacles from the rim, two frilly arms from the middle
+        float pw = tc * 1.2 / (1.25 * uRes.y);
+        for (int k = 0; k < 10; k++) {
+            float fk = float(k);
+            bool arm = k >= 8;
+            float an = arm ? fk * 3.14159 + 0.6 : fk * 0.785;
+            vec2 root = J.xz + vec2(cos(an), sin(an)) * (arm ? 0.15 : 0.92 - 0.08 * pulse) * s;
+            float lenT = (arm ? 1.6 : 3.0 + 1.5 * fract(fk * 0.37)) * s;
+            vec2 off = vec2(0.0);
+            float dmin = 1e9, dy = -1.0;
+            for (int pass = 0; pass < 2; pass++) {        // closest pass to a hanging line, then again with its sway at that depth
+                vec2 q2 = root + off - ro.xz;
+                float a2 = dot(rd.xz, rd.xz);
+                float t3 = a2 > 1e-6 ? dot(q2, rd.xz) / a2 : 0.0;
+                dy = J.y - (ro.y + rd.y * t3);
+                off = vec2(sin(dy * 1.6 / s + t * 1.3 + fk), cos(dy * 1.3 / s + t * 1.1 + fk * 1.7)) * 0.18 * s * clamp(dy / lenT, 0.0, 1.0);
+                dmin = (t3 < 0.0 || t3 > tHit) ? 1e9 : length(ro.xz + rd.xz * t3 - root - off);
+            }
+            if (dy < 0.0 || dy > lenT) continue;
+            float w = arm ? 0.06 * s : max(0.012 * s, pw);
+            col += jc * exp(-sq(dmin / w)) * (1.0 - dy / lenT) * (arm ? 0.35 * (0.9 + 0.3 * sin(dy * 20.0 / s)) : 0.55) * fade;
+        }
     }
 
     // drifting marine snow, which glows in the deep
@@ -689,7 +942,7 @@ void main() {
             paintDetail();
             gl.useProgram(prog);
             ['uNoise', 'uFrame', 'uDetail', 'uRes', 'uTime', 'uLevel', 'uDrown', 'uMix', 'uCam', 'uRot', 'uSeed', 'uObj', 'uObjQ', 'uJelly',
-             'uWhale', 'uWhaleD', 'uAura', 'uVhs', 'uRoll', 'uStatic'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+             'uWhale', 'uWhaleD', 'uRay', 'uRayD', 'uAura', 'uVhs', 'uRoll', 'uStatic'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
             gl.uniform1i(U.uNoise, 0); gl.uniform1i(U.uFrame, 1); gl.uniform1i(U.uDetail, 2);
             ok = true;
             return true;
@@ -783,7 +1036,7 @@ void main() {
     }
 
     /* what's near: stone and wrecks on the seabed, jellyfish in the water, perhaps a whale */
-    const bodies = { obj: new Float32Array(24), objQ: new Float32Array(24), jelly: new Float32Array(16), whale: new Float32Array(4), whaleD: new Float32Array(4) };
+    const bodies = { obj: new Float32Array(24), objQ: new Float32Array(24), jelly: new Float32Array(16), whale: new Float32Array(4), whaleD: new Float32Array(4), ray: new Float32Array(4), rayD: new Float32Array(4) };
     function h3(x, y, z, k) {
         let h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + k * 53.3) * 43758.5453;
         const a = h - Math.floor(h);
@@ -794,7 +1047,7 @@ void main() {
     }
     function listBodies(t) {
         const B = bodies, P = cam.pos;
-        B.obj.fill(0); B.objQ.fill(0); B.jelly.fill(0); B.whale.fill(0);
+        B.obj.fill(0); B.objQ.fill(0); B.jelly.fill(0); B.whale.fill(0); B.ray.fill(0);
         // the seabed in 34-unit cells: mostly stone, sometimes a temple, rarely a wreck
         const C = 34, cx = Math.floor(P[0] / C), cz = Math.floor(P[2] / C), found = [];
         for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) {
@@ -839,6 +1092,20 @@ void main() {
             if (!best || d < best.d) best = { p, dir: [-Math.sin(ang), 0, Math.cos(ang)], d };
         }
         if (best && best.d < 170) { B.whale.set([...best.p, 14]); B.whaleD.set([...best.dir, t * 0.9]); }
+        // manta rays glide in wide loops over the reefs, a little above the seabed
+        const M = 160, mx = Math.floor(P[0] / M), mz = Math.floor(P[2] / M);
+        let mBest = null;
+        for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) {
+            const h = h3(mx + x, 0, mz + z, 51);
+            if (h[0] > 0.55) continue;
+            const ang = t * 0.03 * (0.7 + h[1]) + h[2] * 6.283, R = 35 + 25 * h[1];
+            const c = [(mx + x + 0.5) * M, 0, (mz + z + 0.5) * M];
+            const px = c[0] + Math.cos(ang) * R, pz = c[2] + Math.sin(ang) * R;
+            const py = Math.min(-6, sharedFloor(px, pz) + 7 + 3 * h[2]) + Math.sin(t * 0.4 + h[1] * 9) * 1.5;
+            const d = Math.hypot(px - P[0], py - P[1], pz - P[2]);
+            if (!mBest || d < mBest.d) mBest = { p: [px, py, pz], dir: [-Math.sin(ang), 0, Math.cos(ang)], d, span: 4 + 2 * h[2] };
+        }
+        if (mBest && mBest.d < 120) { B.ray.set([...mBest.p, mBest.span]); B.rayD.set([...mBest.dir, t * 1.3]); }
     }
 
     function step(dt) {
@@ -927,6 +1194,7 @@ void main() {
         const B = bodies;
         gl.uniform4fv(U.uObj, B.obj); gl.uniform4fv(U.uObjQ, B.objQ); gl.uniform4fv(U.uJelly, B.jelly);
         gl.uniform4fv(U.uWhale, B.whale); gl.uniform4fv(U.uWhaleD, B.whaleD);
+        gl.uniform4fv(U.uRay, B.ray); gl.uniform4fv(U.uRayD, B.rayD);
         gl.uniform3f(U.uAura, aim.x, aim.y, aim.on && u.mixU > 0.5 ? u.mixU : 0);
         gl.uniform1f(U.uVhs, u.vhs);
         gl.uniform1f(U.uRoll, u.roll);
@@ -961,6 +1229,6 @@ void main() {
         addEventListener('resize', () => { if (S) resize(); });
     }
 
-    if (/[?&]debug/.test(location.search)) window.OceanDebug = { cam, aim, sharedFloor, get S() { return S; } };   // for testing only
+    if (/[?&]debug/.test(location.search)) window.OceanDebug = { cam, aim, sharedFloor, bodies, listBodies, get S() { return S; } };   // for testing only
     return { _cam: cam, init, warm, setQuality, get ready() { return ready; }, start, step, rewind, stop, K, get active() { return !!S; }, get ok() { return ok; } };
 })();
