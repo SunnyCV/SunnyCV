@@ -574,3 +574,6 @@ body.space-on, body.space-on canvas { touch-action: none; -webkit-user-select: n
     transition: opacity 0.6s, transform 0.6s;
 }
 .sp-hint.on { opacity: 0.9; transform: translate(-50%, 0); }
+
+/* Atlantis: the same name tag as Space, sitting lower (there's no menu button beneath it) */
+.sp-label.oc-label { bottom: max(20px, env(safe-area-inset-bottom)); max-width: min(420px, calc(100vw - 140px)); }

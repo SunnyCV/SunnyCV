@@ -37,12 +37,19 @@ uniform vec4  uWhale;         // the big one: position, size
 uniform vec4  uWhaleD;        // its heading (xyz) and stroke phase
 uniform vec4  uRay;          // a manta ray: position, wingspan (0 = none)
 uniform vec4  uRayD;         // its heading (xyz) and wingbeat phase
-uniform vec4  uShark[2];     // sharks: position, length (negative for a hammerhead; 0 = none)
+uniform vec4  uShark[2];     // sharks and dolphins: position, length (0 = none)
+uniform float uSharkK[2];    // which: 0 grey reef shark, 1 hammerhead, 2 bottlenose dolphin
 uniform vec4  uSharkD[2];    // their headings (xyz) and tail-beat phase
 uniform vec3  uAura;
 uniform float uVhs;
 uniform float uRoll;
 uniform float uStatic;
+uniform vec4  uTurtle;       // a green sea turtle: position, size (0 = none)
+uniform vec4  uTurtleD;      // its heading and stroke phase
+uniform vec4  uSting;        // a stingray: position, size (0 = none)
+uniform vec4  uStingD;       // its heading and ripple phase
+uniform float uPick;         // 1: instead of colour, report what's at uPickUv (for the name tags)
+uniform vec2  uPickUv;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec3 hash33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -183,7 +190,11 @@ float mantaMask(vec2 q) {
     return m;
 }
 
+// what the nearest thing on the ray is (see the list in the page script), and how far away
+float gPick, gPickT;
+
 vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
+    gPick = 0.0; gPickT = 1e9;
     float t = uTime;
     vec3 L = normalize(SUN);
     const float TMAX = 110.0;
@@ -308,6 +319,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
     vec3 col = bgW;
     if (kind > 0.5) {
         vec3 N, base;
+        float pk = 0.0;
         float e = 0.08 + tHit * 0.004;
         if (kind < 1.5) {
             float h0 = floorH(p.xz);                                     // the slope from three height samples
@@ -318,6 +330,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
             float n1 = D1.r, n2 = D2.r, n3 = noise3(vec3(p.xz * 2.2, 1.0));
             // rock where the ground is steep or the relief rises, sand everywhere else
             float rocky = smoothstep(0.52, 0.68, n1 + (1.0 - N.y) * 0.9 + (D1.a - 0.5) * 0.3);
+            pk = rocky > 0.6 ? 2.0 : 1.0;
             // sand ripples, combed into lines by the current
             float ra = 0.6 + n1 * 1.4;
             vec2 rdir = vec2(cos(ra), sin(ra));
@@ -360,6 +373,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
                 base *= (0.75 + 0.5 * knob) * mix(1.0, 0.55 + 0.6 * polyp, cm * fineK);
                 base += coral * (1.0 - polyp) * 0.22 * cm * fineK;                                  // their open mouths catch the light
                 float ctype = noise3(vec3(p.xz * 0.12, 21.0));
+                if (cm > 0.4) pk = ctype < 0.42 ? 4.0 : ctype > 0.62 ? 5.0 : 3.0;
                 if (ctype < 0.42) {                     // brain coral: deep winding grooves
                     float g = abs(sin(noise3(vec3(p.xz * 2.6, 3.0)) * 28.0));
                     base *= mix(1.0, 0.5 + 0.65 * smoothstep(0.1, 0.6, g), cm * fineK);
@@ -371,6 +385,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
             }
             float grass = smoothstep(0.55, 0.7, noise3(vec3(p.xz * 0.06, 12.0))) * (1.0 - reef) * smoothstep(0.85, 0.95, N.y);
             base = mix(base, mix(vec3(0.15, 0.38, 0.12), vec3(0.32, 0.48, 0.16), n3), grass * smoothstep(0.35, 0.7, n2));
+            if (grass * smoothstep(0.35, 0.7, n2) > 0.5) pk = 8.0;
             base *= 0.85 + 0.3 * n3;
             base *= mix(1.0, 0.6 + 0.4 * (1.0 - smoothstep(0.3, 0.65, D2.g)), rocky * fineK);   // shade in the gaps between stones
             // sea urchins on the rocks, small shells on the sand
@@ -383,11 +398,33 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
                     if (rocky > 0.4) {
                         float sp = 0.45 + 0.55 * pow(0.5 + 0.5 * cos(a * 18.0 + uh.y * 9.0), 6.0);
                         float um = smoothstep(sp, sp - 0.1, r);
+                        if (um > 0.5) pk = 7.0;
                         base = mix(base, mix(vec3(0.1, 0.04, 0.16), vec3(0.4, 0.2, 0.45), smoothstep(0.4, 0.0, r)), um * fineK);
                         N.xz += d / max(r, 0.05) * 0.4 * um * fineK;
                     } else if (uh.x > 0.96) {
                         float sh = smoothstep(1.0, 0.9, r) * (0.8 + 0.2 * sin(a * 9.0 + r * 12.0));
                         base = mix(base, vec3(0.95, 0.86, 0.72), sh * fineK * 0.9);
+                    }
+                }
+            }
+            // sea anemones on the reef: a ring of swaying tentacles with glowing tips
+            {
+                vec2 aq = p.xz * 0.35, aid = floor(aq);
+                vec3 ah = hash33(vec3(aid, 13.0) + uSeed);
+                if (ah.x > 0.9 && reef > 0.3 && fineK > 0.0) {
+                    vec2 d = (fract(aq) - 0.3 - 0.4 * ah.yz) / 0.16;
+                    float r = length(d);
+                    if (r < 1.0) {
+                        float a = atan(d.y, d.x);
+                        float sway = sin(t * 1.4 + r * 5.0 + ah.y * 6.0) * 0.5;
+                        float tent = pow(0.5 + 0.5 * cos(a * 26.0 + sway * (1.0 + r)), 3.0);
+                        float am = smoothstep(1.0, 0.85, r) * mix(1.0, tent, smoothstep(0.25, 0.6, r));
+                        vec3 ac = ah.z < 0.35 ? vec3(0.95, 0.4, 0.7) : ah.z < 0.7 ? vec3(0.5, 0.95, 0.55) : vec3(0.75, 0.55, 1.0);
+                        vec3 an = mix(ac * 0.5, ac * 1.4, smoothstep(0.5, 1.0, r) * tent);        // brighter toward the tips
+                        an = mix(an, vec3(0.95, 0.85, 0.6), smoothstep(0.18, 0.05, r));            // the mouth
+                        base = mix(base, an, am * fineK);
+                        N.xz += d / max(r, 0.05) * 0.35 * am * fineK;
+                        if (am > 0.5) pk = 9.0;
                     }
                 }
             }
@@ -400,6 +437,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
                     float r = length(d), a = atan(d.y, d.x) + sh3.y * 6.28;
                     float arm = 0.32 + 0.68 * pow(0.5 + 0.5 * cos(a * 5.0), 2.2);
                     float sm = smoothstep(arm, arm - 0.08, r);
+                    if (sm > 0.5) pk = 6.0;
                     if (sm > 0.0) {
                         vec3 sc = sh3.z < 0.4 ? vec3(1.0, 0.42, 0.15) : sh3.z < 0.75 ? vec3(0.9, 0.2, 0.25) : vec3(0.55, 0.3, 0.8);
                         sc *= 0.85 + 0.15 * step(0.5, fract(r * 9.0 + a)) + 0.2 * (1.0 - r / arm);     // a bumpy skin
@@ -454,6 +492,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
         // the water between us and it
         vec3 tr = exp(-ABS * tHit * (1.0 + 0.6 * smoothstep(-20.0, -140.0, ro.y)));
         col = lit * tr + bgW * (1.0 - tr);
+        gPick = kind < 1.5 ? pk : kind < 2.5 ? 10.0 : kind > 3.5 ? 11.0 : 12.0 + objQ.x; gPickT = tHit;
         if (kind < 1.5) col = mix(col, bgW, smoothstep(TMAX * 0.7, TMAX, tHit));
     }
 
@@ -582,6 +621,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
                     body += vec3(0.35, 0.75, 0.85) * pow(1.0 - abs(dot(nW, rd)), 3.0) * 0.18;                       // a pearly rim
                     col = body * light * tr + bgW * (1.0 - tr);
                     tHit = tb;
+                    gPick = 20.0 + sp; gPickT = tb;
                 } else {
                     // fins: thin and lit through, with fine rays; some kinds have them edged or banded in black
                     float zf = (lo0.z + ld0.z * tf) / scale, yf = (lo0.y + ld0.y * tf) / scale;
@@ -594,6 +634,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
                     vec3 fin = fc * (0.5 + 0.6 * abs(dot(fu, L))) + fc * 0.35 * pow(max(dot(rd, L), 0.0), 2.0);
                     col = mix(col, fin * light * tr + bgW * (1.0 - tr), alpha);
                     if (alpha > 0.7) tHit = tf;
+                    gPick = 20.0 + sp; gPickT = tf;
                 }
             }
         }
@@ -664,6 +705,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
             vec3 tr = exp(-ABS * tW * 0.8);
             col = body * tr + bgW * (1.0 - tr);
             tHit = tW;
+            gPick = 30.0; gPickT = tW;
         }
     }
 
@@ -703,15 +745,16 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
             vec3 tr = exp(-ABS * tR * 0.8);
             col = body * tr + bgW * (1.0 - tr);
             tHit = tR;
+            gPick = 31.0; gPickT = tR;
         }
     }
 
-    // sharks: grey reef sharks with black-tipped fins, and hammerheads, cruising on slow sweeps of the tail
+    // sharks and dolphins: grey reef sharks with black-tipped fins, hammerheads, and bottlenose dolphins near the surface
     for (int i = 0; i < 2; i++) {
         vec4 SH = uShark[i];
-        if (SH.w == 0.0) continue;
-        float Ls = abs(SH.w);
-        bool hammer = SH.w < 0.0;
+        if (SH.w <= 0.0) continue;
+        float Ls = SH.w, kindS = uSharkK[i];
+        bool hammer = kindS > 0.5 && kindS < 1.5, dolphin = kindS > 1.5;
         vec3 oc = ro - SH.xyz;
         { float b = dot(oc, rd), c = dot(oc, oc) - sq(Ls * 1.2); if (b * b - c < 0.0 || -b - sqrt(max(b * b - c, 0.0)) > tHit) continue; }
         vec3 fw = normalize(uSharkD[i].xyz), fr = normalize(cross(vec3(0.0, 1.0, 0.0), fw)), fu = cross(fw, fr);
@@ -719,51 +762,56 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
         float beat = sin(uSharkD[i].w);
         float best = 1e9, part = 0.0, tip = 0.0;
         vec3 bn = vec3(0.0, 1.0, 0.0);
-        for (int k = 0; k < 2; k++) {               // a torpedo: a long front body and a tail stock that tapers and swings
-            vec3 sz = k == 0 ? vec3(0.12, 0.13, 0.6) : vec3(0.055, 0.075, 0.42);
-            vec3 c = k == 0 ? vec3(0.0, 0.0, 0.12) : vec3(beat * 0.04, 0.0, -0.5);
+        for (int k = 0; k < 3; k++) {               // a torpedo: a long front body and a tail stock that swings (sharks side to side, dolphins up and down)
+            if (k == 2 && !dolphin) break;
+            vec3 sz = k == 0 ? (dolphin ? vec3(0.13, 0.14, 0.55) : vec3(0.12, 0.13, 0.6)) : k == 1 ? vec3(0.055, 0.07, 0.42) : vec3(0.03, 0.03, 0.09);
+            vec3 c = k == 0 ? vec3(0.0, 0.0, 0.1) : k == 1 ? (dolphin ? vec3(0.0, beat * 0.04, -0.48) : vec3(beat * 0.04, 0.0, -0.5)) : vec3(0.0, -0.03, 0.66);   // (k = 2: the dolphin's beak)
             vec3 a = (lo - c) / sz, b = ld / sz;
             float A2 = dot(b, b), B = dot(a, b), C = dot(a, a) - 1.0, D = B * B - A2 * C;
             if (D > 0.0) { float th = (-B - sqrt(D)) / A2; if (th > 0.0 && th < best) { best = th; bn = normalize((a + b * th) / sz); } }
         }
-        {   // fins in its middle plane: the tall first dorsal, a small second dorsal and anal fin, and the tail's long upper lobe
-            float shr = beat * 0.12, z0 = -0.2;
+        {   // fins in its middle plane
+            float shr = dolphin ? 0.0 : beat * 0.12, z0 = -0.2;
             float den = ld.x - shr * ld.z;
             if (abs(den) > 1e-4) {
                 float th = (shr * (lo.z - z0) - lo.x) / den;
                 if (th > 0.0 && th < best) {
                     vec2 q = (lo + ld * th).zy;
-                    float m = inTri(q, vec2(-0.08, 0.1), vec2(0.2, 0.1), vec2(-0.07, 0.34));
-                    float tp = m * smoothstep(0.26, 0.31, q.y);
-                    m = max(m, inTri(q, vec2(-0.56, 0.05), vec2(-0.47, 0.05), vec2(-0.57, 0.12)));
-                    m = max(m, inTri(q, vec2(-0.6, -0.05), vec2(-0.5, -0.05), vec2(-0.6, -0.1)));
-                    float up = inTri(q, vec2(-0.86, -0.03), vec2(-0.84, 0.06), vec2(-1.13, 0.3));
-                    float lw = inTri(q, vec2(-0.86, 0.03), vec2(-0.84, -0.05), vec2(-1.03, -0.18));
-                    m = max(m, max(up, lw));
-                    tp = max(tp, max(up * smoothstep(-1.04, -1.09, q.x), lw * smoothstep(-0.12, -0.16, q.y)));
+                    float m = 0.0, tp = 0.0;
+                    if (dolphin) m = inTri(q, vec2(-0.12, 0.11), vec2(0.1, 0.11), vec2(-0.2, 0.3));          // a curved, swept-back dorsal
+                    else {
+                        m = inTri(q, vec2(-0.08, 0.1), vec2(0.2, 0.1), vec2(-0.07, 0.34));                    // the tall first dorsal
+                        tp = m * smoothstep(0.26, 0.31, q.y);
+                        m = max(m, inTri(q, vec2(-0.56, 0.05), vec2(-0.47, 0.05), vec2(-0.57, 0.12)));
+                        m = max(m, inTri(q, vec2(-0.6, -0.05), vec2(-0.5, -0.05), vec2(-0.6, -0.1)));
+                        float up = inTri(q, vec2(-0.86, -0.03), vec2(-0.84, 0.06), vec2(-1.13, 0.3));       // the tail, its upper lobe longer
+                        float lw = inTri(q, vec2(-0.86, 0.03), vec2(-0.84, -0.05), vec2(-1.03, -0.18));
+                        m = max(m, max(up, lw));
+                        tp = max(tp, max(up * smoothstep(-1.04, -1.09, q.x), lw * smoothstep(-0.12, -0.16, q.y)));
+                    }
                     if (m > 0.5) { best = th; part = 1.0; tip = tp; }
                 }
             }
         }
         for (int sdd = 0; sdd < 2; sdd++) {         // the pectoral fins, swept back and angled down
             float side = float(sdd) * 2.0 - 1.0;
-            vec3 root = vec3(0.1 * side, -0.07, 0.18);
+            vec3 root = dolphin ? vec3(0.1 * side, -0.08, 0.3) : vec3(0.1 * side, -0.07, 0.18);
             vec3 dir = normalize(vec3(side, -0.55, -0.5));
             vec3 n = normalize(cross(dir, vec3(0.0, 0.0, 1.0)));
-            float dn = dot(ld, n);
+            float dn = dot(ld, n), flen = dolphin ? 0.18 : 0.3;
             if (abs(dn) > 1e-4) {
                 float th = dot(root - lo, n) / dn;
                 if (th > 0.0 && th < best) {
                     vec3 P = lo + ld * th - root;
                     float u = dot(P, dir), v = dot(P, normalize(cross(n, dir)));
-                    if (u > 0.0 && u < 0.3 && abs(v + u * 0.25) < 0.075 * (1.0 - u / 0.3)) { best = th; part = 2.0; tip = smoothstep(0.22, 0.27, u); }
+                    if (u > 0.0 && u < flen && abs(v + u * 0.25) < 0.075 * (1.0 - u / flen)) { best = th; part = 2.0; tip = smoothstep(flen * 0.73, flen * 0.9, u); }
                 }
             }
         }
         if (hammer) {                               // the hammerhead's wide, flat head with an eye at each end
             float dn = ld.y;
             if (abs(dn) > 1e-4) {
-                float th = (0.0 - lo.y) / dn;
+                float th = -lo.y / dn;
                 if (th > 0.0 && th < best) {
                     vec3 P = lo + ld * th;
                     float x = abs(P.x) / 0.3;
@@ -771,31 +819,160 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
                 }
             }
         }
+        if (dolphin) {                              // the dolphin's flukes: flat and wide, beating up and down
+            float bt = beat * 0.3;
+            vec3 n = vec3(0.0, cos(bt), sin(bt)), c = vec3(0.0, beat * 0.07, -0.93);
+            float dn = dot(ld, n);
+            if (abs(dn) > 1e-4) {
+                float th = dot(c - lo, n) / dn;
+                if (th > 0.0 && th < best) {
+                    vec3 P = lo + ld * th - c;
+                    float x = abs(P.x), zz = dot(P, vec3(0.0, -n.z, n.y));
+                    float le = 0.03 - 0.25 * x, te = le - 0.12 * (1.0 - sq(x / 0.27)) + 0.03 * smoothstep(0.05, 0.0, x);
+                    if (x < 0.27 && zz < le && zz > te) { best = th; part = 4.0; }
+                }
+            }
+        }
         float tS = best * Ls;
         if (tS < tHit) {
             vec3 q3 = ro + rd * tS, wl = lo + ld * best;
-            vec3 grey = vec3(0.34, 0.39, 0.43), belly = vec3(0.86, 0.87, 0.85);
+            vec3 grey = dolphin ? vec3(0.3, 0.35, 0.4) : vec3(0.34, 0.39, 0.43), belly = dolphin ? vec3(0.72, 0.74, 0.76) : vec3(0.86, 0.87, 0.85);
             vec3 skin;
             if (part < 0.5) {
                 skin = mix(grey, belly, smoothstep(0.0, -0.07, wl.y + 0.03 * sin(wl.z * 6.0)));   // countershaded, a wavy line along the flank
-                float gz = wl.z - 0.36;                                                          // five gill slits
-                if (abs(wl.y) < 0.06 && gz > -0.09 && gz < 0.02) skin *= 1.0 - 0.55 * step(0.8, fract(gz * 55.0));
-                if (!hammer) skin = mix(skin, vec3(0.02), smoothstep(0.016, 0.01, length(vec2(wl.z - 0.6, wl.y - 0.035))));   // the eye
-                skin = mix(skin, skin * 0.45, smoothstep(0.012, 0.0, abs(wl.y + 0.07 + 0.25 * sq(wl.z - 0.62))) * step(0.55, wl.z));   // the mouth line
-                skin *= 0.92 + 0.08 * noise3(wl * 90.0);                                         // tough, fine-grained skin
+                if (!dolphin) {
+                    float gz = wl.z - 0.36;                                                      // five gill slits
+                    if (abs(wl.y) < 0.06 && gz > -0.09 && gz < 0.02) skin *= 1.0 - 0.55 * step(0.8, fract(gz * 55.0));
+                    skin = mix(skin, skin * 0.45, smoothstep(0.012, 0.0, abs(wl.y + 0.07 + 0.25 * sq(wl.z - 0.62))) * step(0.55, wl.z));   // the mouth line
+                } else {
+                    skin = mix(skin, skin * 0.6, smoothstep(0.01, 0.0, abs(wl.y + 0.035 - 0.15 * (wl.z - 0.6))) * step(0.56, wl.z));      // the smiling mouth line
+                    skin = mix(skin, skin * 0.5, smoothstep(0.014, 0.006, length(vec2(wl.x, wl.z - 0.42))) * step(0.1, wl.y));            // the blowhole
+                }
+                if (!hammer) skin = mix(skin, vec3(0.02), smoothstep(0.016, 0.01, length(vec2(wl.z - (dolphin ? 0.52 : 0.6), wl.y - (dolphin ? 0.015 : 0.035)))));   // the eye
+                skin *= 0.92 + 0.08 * noise3(wl * (dolphin ? 40.0 : 90.0));
                 vec3 nW = fr * bn.x + fu * bn.y + fw * bn.z;
                 skin *= 0.55 + 0.6 * max(dot(nW, L), 0.0);
-                skin += vec3(0.6, 0.75, 0.8) * pow(max(dot(reflect(rd, nW), L), 0.0), 18.0) * 0.12;
+                skin += vec3(0.6, 0.75, 0.8) * pow(max(dot(reflect(rd, nW), L), 0.0), dolphin ? 30.0 : 18.0) * (dolphin ? 0.3 : 0.12);   // dolphins have glossy skin
             } else {
                 skin = mix(grey * 0.9, belly * 0.8, part > 1.5 && part < 2.5 ? 0.35 : 0.0);
-                if (part > 2.5) skin = mix(grey, vec3(0.02), tip);                                 // eyes at the tips of the hammer
-                else if (!hammer) skin = mix(skin, vec3(0.03), tip);                               // black tips
+                if (part > 2.5 && part < 3.5) skin = mix(grey, vec3(0.02), tip);                  // eyes at the tips of the hammer
+                else if (!hammer && !dolphin) skin = mix(skin, vec3(0.03), tip);                  // black tips
                 skin *= 0.75 + 0.3 * abs(dot(fu, L));
             }
             vec3 body = skin * (sunAt(q3.y) * 0.95 + 0.22);
             vec3 tr = exp(-ABS * tS * 0.8);
             col = body * tr + bgW * (1.0 - tr);
             tHit = tS;
+            gPick = dolphin ? 34.0 : hammer ? 33.0 : 32.0; gPickT = tS;
+        }
+    }
+
+    // a green sea turtle, rowing slowly over the reef on its long front flippers
+    if (uTurtle.w > 0.0) {
+        float S = uTurtle.w;
+        vec3 oc = ro - uTurtle.xyz;
+        float bq = dot(oc, rd), cq = dot(oc, oc) - sq(S * 1.4);
+        if (bq * bq - cq > 0.0 && -bq - sqrt(max(bq * bq - cq, 0.0)) < tHit) {
+            vec3 fw = normalize(uTurtleD.xyz), fr = normalize(cross(vec3(0.0, 1.0, 0.0), fw)), fu = cross(fw, fr);
+            vec3 lo = vec3(dot(oc, fr), dot(oc, fu), dot(oc, fw)) / S, ld = vec3(dot(rd, fr), dot(rd, fu), dot(rd, fw));
+            float ph = uTurtleD.w, best = 1e9, part = 0.0;
+            vec3 bn = vec3(0.0, 1.0, 0.0);
+            for (int k = 0; k < 2; k++) {           // the shell, then the head
+                vec3 sz = k == 0 ? vec3(0.42, 0.16, 0.55) : vec3(0.1, 0.085, 0.14);
+                vec3 c = k == 0 ? vec3(0.0) : vec3(0.0, 0.01 + 0.02 * sin(ph * 0.5), 0.63);
+                vec3 a = (lo - c) / sz, b = ld / sz;
+                float A2 = dot(b, b), B = dot(a, b), C = dot(a, a) - 1.0, D = B * B - A2 * C;
+                if (D > 0.0) { float th = (-B - sqrt(D)) / A2; if (th > 0.0 && th < best) { best = th; bn = normalize((a + b * th) / sz); part = float(k); } }
+            }
+            for (int f = 0; f < 4; f++) {           // four flippers: long front ones that row, short back ones that steer
+                float side = mod(float(f), 2.0) * 2.0 - 1.0;
+                bool front = f < 2;
+                float flap = front ? sin(ph) * 0.55 : sin(ph + 1.5) * 0.15;
+                vec3 root = front ? vec3(0.32 * side, -0.03, 0.28) : vec3(0.24 * side, -0.04, -0.42);
+                vec3 dir = normalize(front ? vec3(side, flap, -0.45) : vec3(side * 0.55, flap * 0.5, -1.0));
+                vec3 sx = normalize(cross(vec3(0.0, 1.0, 0.0), dir)), n = cross(dir, sx);
+                float dn = dot(ld, n), flen = front ? 0.62 : 0.26, wid = front ? 0.13 : 0.1;
+                if (abs(dn) > 1e-4) {
+                    float th = dot(root - lo, n) / dn;
+                    if (th > 0.0 && th < best) {
+                        vec3 P = lo + ld * th - root;
+                        float u = dot(P, dir), v = dot(P, sx);
+                        if (u > 0.0 && u < flen && abs(v) < wid * (1.0 - u / flen) * smoothstep(0.0, 0.08, u) * 1.3) { best = th; part = 2.0; bn = n * -sign(dn); }
+                    }
+                }
+            }
+            float tT = best * S;
+            if (tT < tHit) {
+                vec3 wl = lo + ld * best, q3 = ro + rd * tT;
+                vec3 c3;
+                float plates = texture2D(uDetail, wl.xz * 0.36 + 0.4).g;
+                if (part < 0.5) {
+                    if (bn.y > -0.25) {                 // the shell: big plates with dark seams and warm streaks
+                        c3 = mix(vec3(0.62, 0.46, 0.2), vec3(0.38, 0.26, 0.12), smoothstep(0.0, 0.55, plates));
+                        c3 *= 1.0 - 0.55 * smoothstep(0.5, 0.64, plates);
+                        c3 *= 0.85 + 0.3 * noise3(wl * 30.0);
+                    } else c3 = vec3(0.86, 0.8, 0.55);  // the pale underside
+                } else {
+                    // head and flippers: olive skin edged in pale scales
+                    float sc = texture2D(uDetail, wl.xz * 1.4 + wl.y * 0.7).g;
+                    c3 = mix(vec3(0.3, 0.32, 0.15), vec3(0.72, 0.7, 0.5), smoothstep(0.42, 0.56, sc));     // olive scales with pale edges
+                    if (part < 1.5) c3 = mix(c3, vec3(0.02), smoothstep(0.03, 0.02, length(vec3(abs(wl.x) - 0.075, wl.y - 0.03, wl.z - 0.69))));   // the eye
+                }
+                vec3 nW = fr * bn.x + fu * bn.y + fw * bn.z;
+                vec3 body = c3 * (0.45 + 0.7 * max(dot(nW, L), 0.0)) * (sunAt(q3.y) * 0.95 + 0.25);
+                body += vec3(0.8) * pow(max(dot(reflect(rd, nW), L), 0.0), 30.0) * 0.15 * step(part, 0.5);   // a wet sheen on the shell
+                vec3 tr = exp(-ABS * tT * 0.8);
+                col = body * tr + bgW * (1.0 - tr);
+                tHit = tT;
+                gPick = 36.0; gPickT = tT;
+            }
+        }
+    }
+
+    // a stingray gliding just over the sand, wings rippling, its barbed tail trailing behind
+    if (uSting.w > 0.0) {
+        float R = uSting.w;
+        vec3 oc = ro - uSting.xyz;
+        float bq = dot(oc, rd), cq = dot(oc, oc) - sq(R * 1.1);
+        if (bq * bq - cq > 0.0 && -bq - sqrt(max(bq * bq - cq, 0.0)) < tHit) {
+            vec3 fw = normalize(uStingD.xyz), fr = normalize(cross(vec3(0.0, 1.0, 0.0), fw)), fu = cross(fw, fr);
+            vec3 lo = vec3(dot(oc, fr), dot(oc, fu), dot(oc, fw)) / R, ld = vec3(dot(rd, fr), dot(rd, fu), dot(rd, fw));
+            float best = 1e9, upw = 0.0;
+            vec2 mq = vec2(0.0); vec3 mn = vec3(0.0, 1.0, 0.0);
+            float flap = sin(uStingD.w) * 0.14;
+            for (int s = 0; s < 2; s++) {
+                float sd = float(s) * 2.0 - 1.0;
+                vec3 e = vec3(sd * cos(flap), sin(flap), 0.0), n = vec3(-sin(flap), sd * cos(flap), 0.0);
+                float dn = dot(ld, n);
+                if (abs(dn) < 1e-4) continue;
+                float th = -dot(lo, n) / dn;
+                if (th <= 0.0 || th >= best) continue;
+                vec3 P = lo + ld * th;
+                float xx = dot(P, e);
+                if (xx < -0.02) continue;
+                float x = xx / 0.5, z = P.z, k = pow(max(1.0 - pow(min(x, 1.0), 1.8), 0.0), 0.65);
+                float m = step(x, 1.0) * step(-0.34 * k, z) * step(z, 0.36 * k + 0.04 * (1.0 - x));              // a rounded diamond
+                m = max(m, step(xx, 0.012) * step(-1.0, z) * step(z, -0.3));                                        // the tail
+                m = max(m, step(xx, 0.03 - (z + 0.55) * 0.3) * step(-0.62, z) * step(z, -0.55));                    // its barb
+                if (m > 0.5) { best = th; mq = vec2(xx, z); mn = n * -sign(dn); upw = dot(ld, n * sd); }
+            }
+            float tR = best * R;
+            if (tR < tHit) {
+                vec3 q3 = ro + rd * tR;
+                bool topSide = upw < 0.0;
+                vec3 skin = topSide ? vec3(0.5, 0.43, 0.32) : vec3(0.9, 0.88, 0.84);
+                if (topSide) {                              // sandy, mottled, freckled with dark spots
+                    skin *= 0.8 + 0.35 * noise3(vec3(mq * 9.0, 2.0));
+                    skin = mix(skin, skin * 0.45, smoothstep(0.75, 0.85, noise3(vec3(mq * 26.0, 5.0))));
+                    skin = mix(skin, vec3(0.02), smoothstep(0.02, 0.012, length(vec2(abs(mq.x) - 0.06, mq.y - 0.16))));   // eyes on top
+                }
+                vec3 nW = fr * mn.x + fu * mn.y + fw * mn.z;
+                vec3 body = skin * (0.45 + 0.7 * max(dot(nW, L), 0.0)) * (sunAt(q3.y) * 0.95 + 0.25);
+                vec3 tr = exp(-ABS * tR * 0.8);
+                col = body * tr + bgW * (1.0 - tr);
+                tHit = tR;
+                gPick = 37.0; gPickT = tR;
+            }
         }
     }
 
@@ -827,6 +1004,7 @@ vec3 ocean(vec3 ro, vec3 rd, vec2 uv) {
                 float gon = smoothstep(0.6, 1.0, cos(ang * 4.0)) * smoothstep(0.65, 0.25, length(pE.xz)) * step(0.15, pE.y);
                 float edge = smoothstep(0.15, -0.05, pE.y);
                 col += jc * (0.12 + rim * 0.9 + canals * rim * 0.25 + gon * 0.4 + edge * 0.6) * fade;
+                if (th < gPickT) { gPick = 35.0; gPickT = th; }
             }
         }
         // eight tentacles from the rim, two frilly arms from the middle
@@ -942,6 +1120,13 @@ void main() {
         uv.x += band * 0.06 * uVhs;
         uv.y = fract(uv.y + uRoll);
         uv.y = 0.5 + (uv.y - 0.5) * (1.0 + 0.35 * uVhs * smoothstep(0.3, 1.0, fract(uRoll)));
+    }
+
+    if (uPick > 0.5) {
+        vec3 prd = normalize(uRot * vec3((uPickUv - 0.5) * A, 1.2));
+        vec3 pc = ocean(uCam, prd, uPickUv);
+        gl_FragColor = vec4(gPick / 255.0, clamp(gPickT / 100.0, 0.0, 1.0), 0.0, 1.0);
+        return;
     }
 
     vec3 col = vec3(0.0);
@@ -1091,7 +1276,7 @@ void main() {
             paintDetail();
             gl.useProgram(prog);
             ['uNoise', 'uFrame', 'uDetail', 'uRes', 'uTime', 'uLevel', 'uDrown', 'uMix', 'uCam', 'uRot', 'uSeed', 'uObj', 'uObjQ', 'uJelly',
-             'uWhale', 'uWhaleD', 'uRay', 'uRayD', 'uShark', 'uSharkD', 'uAura', 'uVhs', 'uRoll', 'uStatic'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+             'uWhale', 'uWhaleD', 'uRay', 'uRayD', 'uShark', 'uSharkD', 'uSharkK', 'uTurtle', 'uTurtleD', 'uSting', 'uStingD', 'uPick', 'uPickUv', 'uAura', 'uVhs', 'uRoll', 'uStatic'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
             gl.uniform1i(U.uNoise, 0); gl.uniform1i(U.uFrame, 1); gl.uniform1i(U.uDetail, 2);
             ok = true;
             return true;
@@ -1185,7 +1370,8 @@ void main() {
     }
 
     /* what's near: stone and wrecks on the seabed, jellyfish in the water, perhaps a whale */
-    const bodies = { obj: new Float32Array(24), objQ: new Float32Array(24), jelly: new Float32Array(16), whale: new Float32Array(4), whaleD: new Float32Array(4), ray: new Float32Array(4), rayD: new Float32Array(4), shark: new Float32Array(8), sharkD: new Float32Array(8) };
+    const bodies = { obj: new Float32Array(24), objQ: new Float32Array(24), jelly: new Float32Array(16), whale: new Float32Array(4), whaleD: new Float32Array(4), ray: new Float32Array(4), rayD: new Float32Array(4), shark: new Float32Array(8), sharkD: new Float32Array(8), sharkK: new Float32Array(2),
+                     turtle: new Float32Array(4), turtleD: new Float32Array(4), sting: new Float32Array(4), stingD: new Float32Array(4) };
     function h3(x, y, z, k) {
         let h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + k * 53.3) * 43758.5453;
         const a = h - Math.floor(h);
@@ -1196,7 +1382,7 @@ void main() {
     }
     function listBodies(t) {
         const B = bodies, P = cam.pos;
-        B.obj.fill(0); B.objQ.fill(0); B.jelly.fill(0); B.whale.fill(0); B.ray.fill(0); B.shark.fill(0);
+        B.obj.fill(0); B.objQ.fill(0); B.jelly.fill(0); B.whale.fill(0); B.ray.fill(0); B.shark.fill(0); B.sharkK.fill(0); B.turtle.fill(0); B.sting.fill(0);
         // the seabed in 34-unit cells: mostly stone, sometimes a temple, rarely a wreck
         const C = 34, cx = Math.floor(P[0] / C), cz = Math.floor(P[2] / C), found = [];
         for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) {
@@ -1267,9 +1453,50 @@ void main() {
             const py = Math.min(-5, sharedFloor(px, pz) + 10 + 10 * h[1]) + Math.sin(t * 0.3 + h[2] * 7) * 2;
             const d = Math.hypot(px - P[0], py - P[1], pz - P[2]);
             const len = 4.5 + 2.5 * h[1], hammer = h3(sx + x, 9, sz + z, 62)[0] < 0.35;
-            sharks.push({ p: [px, py, pz], dir: [-Math.sin(ang) * dirn, 0, Math.cos(ang) * dirn], d, len: hammer ? -len : len, ph: t * 2.2 + h[2] * 9 });
+            sharks.push({ p: [px, py, pz], dir: [-Math.sin(ang) * dirn, 0, Math.cos(ang) * dirn], d, len, kind: hammer ? 1 : 0, ph: t * 2.2 + h[2] * 9 });
         }
-        sharks.sort((a, b) => a.d - b.d).slice(0, 2).forEach((s, i) => { if (s.d < 130) { B.shark.set([...s.p, s.len], i * 4); B.sharkD.set([...s.dir, s.ph], i * 4); } });
+        // bottlenose dolphins: pairs racing in wide loops just under the surface
+        const DC = 170, dx0 = Math.floor(P[0] / DC), dz0 = Math.floor(P[2] / DC);
+        for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) {
+            const h = h3(dx0 + x, 3, dz0 + z, 71);
+            if (h[0] > 0.5) continue;
+            for (let k = 0; k < 2; k++) {
+                const ang = t * 0.11 * (0.8 + h[1] * 0.4) + h[2] * 6.283 + k * 0.06, R = 40 + 25 * h[1] + k * 3;
+                const c = [(dx0 + x + 0.5) * DC, 0, (dz0 + z + 0.5) * DC];
+                const px = c[0] + Math.cos(ang) * R, pz = c[2] + Math.sin(ang) * R;
+                const py = -4 - 3 * h[2] - k * 1.2 + Math.sin(t * 1.1 + k + h[1] * 6) * 1.2;
+                sharks.push({ p: [px, py, pz], dir: [-Math.sin(ang), 0, Math.cos(ang)], d: Math.hypot(px - P[0], py - P[1], pz - P[2]), len: 2.6 + 0.6 * h[1], kind: 2, ph: t * 3.4 + k * 1.3 });
+            }
+        }
+        sharks.sort((a, b) => a.d - b.d).slice(0, 2).forEach((s, i) => { if (s.d < 130) { B.shark.set([...s.p, s.len], i * 4); B.sharkD.set([...s.dir, s.ph], i * 4); B.sharkK[i] = s.kind; } });
+        // a green sea turtle rows slowly in loops over the reef
+        const TC = 140, tx0 = Math.floor(P[0] / TC), tz0 = Math.floor(P[2] / TC);
+        let tBest = null;
+        for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) {
+            const h = h3(tx0 + x, 4, tz0 + z, 81);
+            if (h[0] > 0.5) continue;
+            const ang = t * 0.025 * (0.7 + h[1] * 0.6) + h[2] * 6.283, R = 22 + 18 * h[1];
+            const c = [(tx0 + x + 0.5) * TC, 0, (tz0 + z + 0.5) * TC];
+            const px = c[0] + Math.cos(ang) * R, pz = c[2] + Math.sin(ang) * R;
+            const py = Math.min(-3, sharedFloor(px, pz) + 6 + 3 * h[2]) + Math.sin(t * 0.25 + h[1] * 5);
+            const d = Math.hypot(px - P[0], py - P[1], pz - P[2]);
+            if (!tBest || d < tBest.d) tBest = { p: [px, py, pz], dir: [-Math.sin(ang), 0.04 * Math.cos(t * 0.25), Math.cos(ang)], d, size: 1.5 + 0.6 * h[2] };
+        }
+        if (tBest && tBest.d < 100) { B.turtle.set([...tBest.p, tBest.size]); B.turtleD.set([...tBest.dir, t * 1.6]); }
+        // stingrays glide low over the sand
+        const RC = 90, rx0 = Math.floor(P[0] / RC), rz0 = Math.floor(P[2] / RC);
+        let rBest = null;
+        for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) {
+            const h = h3(rx0 + x, 5, rz0 + z, 91);
+            if (h[0] > 0.45) continue;
+            const ang = t * 0.04 * (0.7 + h[1] * 0.6) + h[2] * 6.283, R = 14 + 12 * h[1];
+            const c = [(rx0 + x + 0.5) * RC, 0, (rz0 + z + 0.5) * RC];
+            const px = c[0] + Math.cos(ang) * R, pz = c[2] + Math.sin(ang) * R;
+            const py = sharedFloor(px, pz) + 3.4;
+            const d = Math.hypot(px - P[0], py - P[1], pz - P[2]);
+            if (!rBest || d < rBest.d) rBest = { p: [px, py, pz], dir: [-Math.sin(ang), 0, Math.cos(ang)], d, size: 1.3 + 0.6 * h[2] };
+        }
+        if (rBest && rBest.d < 80) { B.sting.set([...rBest.p, rBest.size]); B.stingD.set([...rBest.dir, t * 2.0]); }
     }
 
     function step(dt) {
@@ -1359,16 +1586,105 @@ void main() {
         gl.uniform4fv(U.uObj, B.obj); gl.uniform4fv(U.uObjQ, B.objQ); gl.uniform4fv(U.uJelly, B.jelly);
         gl.uniform4fv(U.uWhale, B.whale); gl.uniform4fv(U.uWhaleD, B.whaleD);
         gl.uniform4fv(U.uRay, B.ray); gl.uniform4fv(U.uRayD, B.rayD);
-        gl.uniform4fv(U.uShark, B.shark); gl.uniform4fv(U.uSharkD, B.sharkD);
+        gl.uniform4fv(U.uShark, B.shark); gl.uniform4fv(U.uSharkD, B.sharkD); gl.uniform1fv(U.uSharkK, B.sharkK);
+        gl.uniform4fv(U.uTurtle, B.turtle); gl.uniform4fv(U.uTurtleD, B.turtleD); gl.uniform4fv(U.uSting, B.sting); gl.uniform4fv(U.uStingD, B.stingD);
         gl.uniform3f(U.uAura, aim.x, aim.y, aim.on && u.mixU > 0.5 ? u.mixU : 0);
         gl.uniform1f(U.uVhs, u.vhs);
         gl.uniform1f(U.uRoll, u.roll);
         gl.uniform1f(U.uStatic, u.stat);
+        // twice a second, ask what's in the middle of the view: one pixel drawn in the pick mode, read straight back
+        gl.uniform1f(U.uPick, 0);
+        if (u.mixU >= 1 && S.rewind == null && S.t >= K.explore && performance.now() - pick.at > 450) {
+            pick.at = performance.now();
+            gl.uniform1f(U.uPick, 1); gl.uniform2f(U.uPickUv, 0.5, 0.5);
+            gl.viewport(0, 0, 1, 1);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pick.px);
+            gl.uniform1f(U.uPick, 0);
+            gl.viewport(0, 0, canvas.width, canvas.height);
+            seen(pick.px[0], pick.px[1] / 255 * 100);
+        }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    function rewind() { if (S && S.rewind == null) S.rewind = S.t; }
-    function stop() { S = null; canvas.classList.remove('on'); }
+    function rewind() { if (S && S.rewind == null) { S.rewind = S.t; tag.show(null); } }
+    function stop() { S = null; canvas.classList.remove('on'); tag.show(null); }
+
+    /* ---------- the name tag: what you're looking at, and one thing worth knowing about it ---------- */
+    const INFO = {
+        3: ['Coral reef', 'Reefs cover under 1% of the ocean floor, yet shelter about a quarter of all sea life.', 14],
+        4: ['Brain coral', 'A single colony of tiny polyps, grooved like a brain, that can live for centuries.', 14],
+        5: ['Staghorn coral', 'One of the fastest-growing reef builders, and now critically endangered.', 14],
+        6: ['Sea star', 'No brain and no blood. Many can regrow a lost arm.', 10],
+        7: ['Sea urchin', 'It walks on hundreds of tiny tube feet, its spines tilting as it goes.', 10],
+        8: ['Seagrass meadow', 'A flowering plant, not seaweed, that locks away carbon faster than a rainforest.', 14],
+        9: ['Sea anemone', 'An animal, not a flower. Its tentacles sting everything except the clownfish that live among them.', 10],
+        10: ['Giant kelp', 'It can grow 60 cm in a single day, held upright by gas-filled bladders.', 22],
+        11: ['Sea fan', 'A colony of tiny polyps, spread across the current like a net to catch food.', 14],
+        12: ['Stone', 'Worn smooth by currents over thousands of years, and home to sponges and algae.', 16],
+        13: ['Sunken ruins', 'Atlantis is a legend, first told by Plato around 360 BC.', 30],
+        14: ['Shipwreck', 'Wrecks become artificial reefs; corals and fish move in within a few years.', 34],
+        15: ['Sunken plane', 'Planes lost at sea turn into reefs too, crusted in coral and alive with fish.', 30],
+        20: ['Sardines', 'They school by the thousands, turning together to dazzle predators.', 16],
+        21: ['Yellow tang', 'A reef grazer that keeps algae in check. That white spike by its tail is as sharp as a scalpel.', 14],
+        22: ['Blue tang', 'A surgeonfish that grazes algae off the reef, armed with a blade-like spine at its tail.', 14],
+        23: ['Clownfish', 'It lives among stinging anemones, protected by a coat of mucus.', 14],
+        24: ['Moorish idol', 'A reef fish named for the Moors of Africa, said to bring luck. Its dorsal fin trails like a pennant.', 14],
+        30: ['Humpback whale', 'Humpbacks sing complex songs that can last for hours and carry for miles.', 60],
+        31: ['Manta ray', 'Mantas have one of the largest brains for their size of any fish.', 40],
+        32: ['Grey reef shark', 'A curious, fast hunter of coral reefs, most active at night.', 40],
+        33: ['Hammerhead shark', 'Its wide head spreads out its senses, helping it find prey hiding in the sand.', 40],
+        34: ['Bottlenose dolphin', 'Dolphins call one another by signature whistles, and sleep with half their brain at a time.', 40],
+        35: ['Jellyfish', 'Drifting through the seas for over 500 million years, with no brain, heart or bones.', 30],
+        36: ['Green sea turtle', 'Turtles have swum the seas for over 100 million years. Females return to the beach where they hatched to nest.', 30],
+        37: ['Stingray', 'It hides under the sand and finds its prey by sensing their faint electric fields.', 24],
+    };
+    const pick = { at: 0, px: new Uint8Array(4), cand: 0, candN: 0 };
+    const tag = (() => {
+        let el = null, nameEl, factEl, shown = 0, until = 0;
+        const GLYPHS = '!<>-_\\/[]{}=+*^?#ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        function scramble(node, text, dur) {
+            const t0 = performance.now();
+            clearInterval(node._scr);
+            const step = () => {
+                const k = Math.min(1, (performance.now() - t0) / dur), n = Math.floor(k * text.length);
+                node.textContent = text.slice(0, n) + [...text.slice(n)].map(c => c === ' ' ? ' ' : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]).join('');
+                if (k >= 1) clearInterval(node._scr);
+            };
+            step();                                    // straight away, so the old name never sits over the new fact
+            node._scr = setInterval(step, 40);
+        }
+        function build() {
+            el = document.createElement('div');
+            el.className = 'sp-label oc-label';
+            el.setAttribute('aria-live', 'polite');
+            el.innerHTML = '<b class="sp-name"></b><span class="sp-fact"></span>';
+            document.body.appendChild(el);
+            nameEl = el.querySelector('.sp-name'); factEl = el.querySelector('.sp-fact');
+        }
+        return {
+            show(code) {
+                if (!el) build();
+                if (!code) { shown = 0; el.classList.remove('on'); return; }
+                until = performance.now() + 2600;
+                if (code === shown) return;
+                shown = code;
+                const [name, fact] = INFO[code];
+                el.classList.add('on');
+                scramble(nameEl, name, 450);
+                factEl.textContent = fact;
+            },
+            tick() { if (el && shown && performance.now() > until) { shown = 0; el.classList.remove('on'); } },
+        };
+    })();
+    // a name needs to be seen twice in a row before it appears, so a fish darting across doesn't flicker a label
+    function seen(code, dist) {
+        const info = INFO[code];
+        const ok = info && dist < info[2] ? code : 0;
+        if (ok && ok === pick.cand) { if (++pick.candN >= 2) tag.show(ok); }
+        else { pick.cand = ok; pick.candN = 1; }
+        tag.tick();
+    }
 
     function wire() {
         addEventListener('pointermove', e => {
@@ -1394,6 +1710,6 @@ void main() {
         addEventListener('resize', () => { if (S) resize(); });
     }
 
-    if (/[?&]debug/.test(location.search)) window.OceanDebug = { cam, aim, sharedFloor, bodies, listBodies, get S() { return S; } };   // for testing only
+    if (/[?&]debug/.test(location.search)) window.OceanDebug = { cam, aim, sharedFloor, bodies, listBodies, pick, get S() { return S; } };   // for testing only
     return { _cam: cam, init, warm, setQuality, get ready() { return ready; }, start, step, rewind, stop, K, get active() { return !!S; }, get ok() { return ok; } };
 })();
