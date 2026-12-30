@@ -1123,8 +1123,13 @@ void main() {
     }
 
     if (uPick > 0.5) {
-        vec3 prd = normalize(uRot * vec3((uPickUv - 0.5) * A, 1.2));
-        vec3 pc = ocean(uCam, prd, uPickUv);
+        // seven points around the middle of the view, one per pixel: the centre, left, right, below, above and two diagonals
+        float idx = floor(gl_FragCoord.x);
+        vec2 off = idx < 0.5 ? vec2(0.0) : idx < 1.5 ? vec2(-0.2, 0.0) : idx < 2.5 ? vec2(0.2, 0.0) : idx < 3.5 ? vec2(0.0, -0.16)
+                 : idx < 4.5 ? vec2(0.0, 0.14) : idx < 5.5 ? vec2(-0.12, -0.1) : vec2(0.12, -0.1);
+        vec2 puv = uPickUv + off;
+        vec3 prd = normalize(uRot * vec3((puv - 0.5) * A, 1.2));
+        vec3 pc = ocean(uCam, prd, puv);
         gl_FragColor = vec4(gPick / 255.0, clamp(gPickT / 100.0, 0.0, 1.0), 0.0, 1.0);
         return;
     }
@@ -1594,15 +1599,15 @@ void main() {
         gl.uniform1f(U.uStatic, u.stat);
         // twice a second, ask what's in the middle of the view: one pixel drawn in the pick mode, read straight back
         gl.uniform1f(U.uPick, 0);
-        if (u.mixU >= 1 && S.rewind == null && S.t >= K.explore && performance.now() - pick.at > 450) {
+        if (u.mixU >= 1 && S.rewind == null && S.t >= K.explore && performance.now() - pick.at > 400) {
             pick.at = performance.now();
             gl.uniform1f(U.uPick, 1); gl.uniform2f(U.uPickUv, 0.5, 0.5);
-            gl.viewport(0, 0, 1, 1);
+            gl.viewport(0, 0, 7, 1);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pick.px);
+            gl.readPixels(0, 0, 7, 1, gl.RGBA, gl.UNSIGNED_BYTE, pick.px);
             gl.uniform1f(U.uPick, 0);
             gl.viewport(0, 0, canvas.width, canvas.height);
-            seen(pick.px[0], pick.px[1] / 255 * 100);
+            seen(pick.px);
         }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
@@ -1612,34 +1617,34 @@ void main() {
 
     /* ---------- the name tag: what you're looking at, and one thing worth knowing about it ---------- */
     const INFO = {
-        3: ['Coral reef', 'Reefs cover under 1% of the ocean floor, yet shelter about a quarter of all sea life.', 14],
-        4: ['Brain coral', 'A single colony of tiny polyps, grooved like a brain, that can live for centuries.', 14],
-        5: ['Staghorn coral', 'One of the fastest-growing reef builders, and now critically endangered.', 14],
-        6: ['Sea star', 'No brain and no blood. Many can regrow a lost arm.', 10],
-        7: ['Sea urchin', 'It walks on hundreds of tiny tube feet, its spines tilting as it goes.', 10],
-        8: ['Seagrass meadow', 'A flowering plant, not seaweed, that locks away carbon faster than a rainforest.', 14],
-        9: ['Sea anemone', 'An animal, not a flower. Its tentacles sting everything except the clownfish that live among them.', 10],
-        10: ['Giant kelp', 'It can grow 60 cm in a single day, held upright by gas-filled bladders.', 22],
-        11: ['Sea fan', 'A colony of tiny polyps, spread across the current like a net to catch food.', 14],
-        12: ['Stone', 'Worn smooth by currents over thousands of years, and home to sponges and algae.', 16],
-        13: ['Sunken ruins', 'Atlantis is a legend, first told by Plato around 360 BC.', 30],
-        14: ['Shipwreck', 'Wrecks become artificial reefs; corals and fish move in within a few years.', 34],
-        15: ['Sunken plane', 'Planes lost at sea turn into reefs too, crusted in coral and alive with fish.', 30],
-        20: ['Sardines', 'They school by the thousands, turning together to dazzle predators.', 16],
-        21: ['Yellow tang', 'A reef grazer that keeps algae in check. That white spike by its tail is as sharp as a scalpel.', 14],
-        22: ['Blue tang', 'A surgeonfish that grazes algae off the reef, armed with a blade-like spine at its tail.', 14],
-        23: ['Clownfish', 'It lives among stinging anemones, protected by a coat of mucus.', 14],
-        24: ['Moorish idol', 'A reef fish named for the Moors of Africa, said to bring luck. Its dorsal fin trails like a pennant.', 14],
-        30: ['Humpback whale', 'Humpbacks sing complex songs that can last for hours and carry for miles.', 60],
-        31: ['Manta ray', 'Mantas have one of the largest brains for their size of any fish.', 40],
-        32: ['Grey reef shark', 'A curious, fast hunter of coral reefs, most active at night.', 40],
-        33: ['Hammerhead shark', 'Its wide head spreads out its senses, helping it find prey hiding in the sand.', 40],
-        34: ['Bottlenose dolphin', 'Dolphins call one another by signature whistles, and sleep with half their brain at a time.', 40],
-        35: ['Jellyfish', 'Drifting through the seas for over 500 million years, with no brain, heart or bones.', 30],
-        36: ['Green sea turtle', 'Turtles have swum the seas for over 100 million years. Females return to the beach where they hatched to nest.', 30],
-        37: ['Stingray', 'It hides under the sand and finds its prey by sensing their faint electric fields.', 24],
+        3: ['Coral reef', 'Reefs cover under 1% of the ocean floor, yet shelter about a quarter of all sea life.', 45],
+        4: ['Brain coral', 'A single colony of tiny polyps, grooved like a brain, that can live for centuries.', 40],
+        5: ['Staghorn coral', 'One of the fastest-growing reef builders, and now critically endangered.', 40],
+        6: ['Sea star', 'No brain and no blood. Many can regrow a lost arm.', 22],
+        7: ['Sea urchin', 'It walks on hundreds of tiny tube feet, its spines tilting as it goes.', 22],
+        8: ['Seagrass meadow', 'A flowering plant, not seaweed, that locks away carbon faster than a rainforest.', 45],
+        9: ['Sea anemone', 'An animal, not a flower. Its tentacles sting everything except the clownfish that live among them.', 25],
+        10: ['Giant kelp', 'It can grow 60 cm in a single day, held upright by gas-filled bladders.', 55],
+        11: ['Sea fan', 'A colony of tiny polyps, spread across the current like a net to catch food.', 35],
+        12: ['Stone', 'Worn smooth by currents over thousands of years, and home to sponges and algae.', 35],
+        13: ['Sunken ruins', 'Atlantis is a legend, first told by Plato around 360 BC.', 70],
+        14: ['Shipwreck', 'Wrecks become artificial reefs; corals and fish move in within a few years.', 80],
+        15: ['Sunken plane', 'Planes lost at sea turn into reefs too, crusted in coral and alive with fish.', 70],
+        20: ['Sardines', 'They school by the thousands, turning together to dazzle predators.', 35],
+        21: ['Yellow tang', 'A reef grazer that keeps algae in check. That white spike by its tail is as sharp as a scalpel.', 35],
+        22: ['Blue tang', 'A surgeonfish that grazes algae off the reef, armed with a blade-like spine at its tail.', 35],
+        23: ['Clownfish', 'It lives among stinging anemones, protected by a coat of mucus.', 35],
+        24: ['Moorish idol', 'A reef fish named for the Moors of Africa, said to bring luck. Its dorsal fin trails like a pennant.', 35],
+        30: ['Humpback whale', 'Humpbacks sing complex songs that can last for hours and carry for miles.', 100],
+        31: ['Manta ray', 'Mantas have one of the largest brains for their size of any fish.', 70],
+        32: ['Grey reef shark', 'A curious, fast hunter of coral reefs, most active at night.', 70],
+        33: ['Hammerhead shark', 'Its wide head spreads out its senses, helping it find prey hiding in the sand.', 70],
+        34: ['Bottlenose dolphin', 'Dolphins call one another by signature whistles, and sleep with half their brain at a time.', 70],
+        35: ['Jellyfish', 'Drifting through the seas for over 500 million years, with no brain, heart or bones.', 50],
+        36: ['Green sea turtle', 'Turtles have swum the seas for over 100 million years. Females return to the beach where they hatched to nest.', 55],
+        37: ['Stingray', 'It hides under the sand and finds its prey by sensing their faint electric fields.', 45],
     };
-    const pick = { at: 0, px: new Uint8Array(4), cand: 0, candN: 0 };
+    const pick = { at: 0, px: new Uint8Array(28), cand: 0, candN: 0, shown: 0 };
     const tag = (() => {
         let el = null, nameEl, factEl, shown = 0, until = 0;
         const GLYPHS = '!<>-_\\/[]{}=+*^?#ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -1675,15 +1680,28 @@ void main() {
                 factEl.textContent = fact;
             },
             tick() { if (el && shown && performance.now() > until) { shown = 0; el.classList.remove('on'); } },
+            on() { return !!shown; },
         };
     })();
-    // a name needs to be seen twice in a row before it appears, so a fish darting across doesn't flicker a label
-    function seen(code, dist) {
-        const info = INFO[code];
-        const ok = info && dist < info[2] ? code : 0;
-        if (ok && ok === pick.cand) { if (++pick.candN >= 2) tag.show(ok); }
-        else { pick.cand = ok; pick.candN = 1; }
+    // Of the seven points, animals win over plants and wrecks, which win over the seabed; then the nearest.
+    // A new name needs to be seen twice in a row before it appears (so a fish darting past doesn't flash a label),
+    // and a name that's showing stays while any of the points still sees it.
+    function seen(px) {
+        let best = 0, bestScore = Infinity, still = false;
+        for (let i = 0; i < 7; i++) {
+            const code = px[i * 4], dist = px[i * 4 + 1] / 255 * 100, info = INFO[code];
+            if (!info || dist > info[2]) continue;
+            if (code === pick.shown) still = true;
+            const tier = code >= 20 ? 0 : code >= 10 ? 1 : 2;
+            const score = tier * 10 + dist / info[2];
+            if (score < bestScore) { bestScore = score; best = code; }
+        }
+        if (still && (best === pick.shown || best < 20 || pick.shown >= 20)) best = pick.shown;   // keep what's showing unless an animal appears
+        if (best && best === pick.cand) { if (++pick.candN >= 2) { tag.show(best); pick.shown = best; } }
+        else { pick.cand = best; pick.candN = 1; }
+        if (best && best === pick.shown) tag.show(best);
         tag.tick();
+        if (!tag.on()) pick.shown = 0;
     }
 
     function wire() {
